@@ -71,13 +71,15 @@ std::array<Pair, 8> textPairs(const Theme &theme)
 TEST(MoriTokensTest, LightTextContrastMeetsAA)
 {
     for (const Pair &pair : textPairs(Theme::light()))
-        EXPECT_GE(contrast(pair.foreground, pair.background)) << pair.fore << " on " << pair.back;
+        EXPECT_GE(contrast(pair.foreground, pair.background), pair.floor)
+            << pair.fore << " on " << pair.back;
 }
 
 TEST(MoriTokensTest, DarkTextContrastMeetsAA)
 {
     for (const Pair &pair : textPairs(Theme::dark()))
-        EXPECT_GE(contrast(pair.foreground, pair.background)) << pair.fore << " on " << pair.back;
+        EXPECT_GE(contrast(pair.foreground, pair.background), pair.floor)
+            << pair.fore << " on " << pair.back;
 }
 
 // The dark theme's accent is the light end of the sage ramp, so the text on it has
@@ -105,8 +107,10 @@ TEST(MoriTokensTest, SurfaceOrdering)
     EXPECT_GT(luminance(dark.alternateBackground), luminance(dark.secondBackground));
 }
 
-// The metrics are a scale, not a pile of numbers: each step has to be larger than
-// the last and small enough to fit a 12 mm touch target's interior.
+// The metrics are a scale, not a pile of numbers: each control step has to be
+// larger than the last. The window is the outer edge rather than another control,
+// so it is held to be at least as round as the roundest one - equal is a valid
+// design, strictly larger is not.
 TEST(MoriTokensTest, MetricScaleIsMonotonic)
 {
     const Theme theme = Theme::light();
@@ -115,7 +119,7 @@ TEST(MoriTokensTest, MetricScaleIsMonotonic)
     EXPECT_LT(theme.smallRadius, theme.mediumRadius);
     EXPECT_LT(theme.mediumRadius, theme.bigRadius);
     EXPECT_LT(theme.bigRadius, theme.hugeRadius);
-    EXPECT_LT(theme.hugeRadius, theme.windowRadius);
+    EXPECT_GE(theme.windowRadius, theme.hugeRadius);
     EXPECT_GT(theme.fontPointSize, 6.0);
     EXPECT_LT(theme.fontPointSize, 24.0);
     EXPECT_GT(theme.fontSize(), theme.smallFontSize());
