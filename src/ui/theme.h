@@ -66,6 +66,13 @@ struct Theme
 };
 
 namespace accent {
+// Mori's own accents. `sage` is the product accent: the four-petal Mori Bloom in
+// muted sage and teal, so it is what a system with no saved choice shows.
+// `lavender` and `cream` are the two supporting colours of the identity.
+inline constexpr Color sage = Color::rgb(0x1F7A6C);
+inline constexpr Color lavender = Color::rgb(0x8C7BD6);
+inline constexpr Color cream = Color::rgb(0xF6F4EF);
+
 inline constexpr Color blue = Color::rgb(0x1A76FF);
 inline constexpr Color red = Color::rgb(0xFF5C6D);
 inline constexpr Color green = Color::rgb(0x35BF56);
@@ -73,6 +80,22 @@ inline constexpr Color purple = Color::rgb(0x8266FF);
 inline constexpr Color pink = Color::rgb(0xCA64AC);
 inline constexpr Color orange = Color::rgb(0xFEA042);
 inline constexpr Color grey = Color::rgb(0x4F596B);
+
+// The accent list, in the order of the `Appearance/AccentColor` setting's index.
+// This is the only place the order is written: the appearance watcher applies it
+// and Mori Settings draws its picker from it, so a choice made in one is the
+// choice the other means. Index 0 is Mori's own accent.
+inline constexpr Color all[] = {
+    sage, blue, red, green, lavender, purple, pink, orange, grey,
+};
+inline constexpr int count = int(sizeof(all) / sizeof(all[0]));
+
+// The label colour that is readable on a filled accent. WCAG 2.1 AA asks 4.5:1 for
+// the text of a pressed button or a selection, and four of the accents a person can
+// choose are too light for white: green reaches 2.4:1 and orange 2.0:1. Rather than
+// forbid those accents, the toolkit picks whichever of the two ink colours wins, so
+// an accent choice never costs a person legible text.
+Color readableTextOn(Color background);
 } // namespace accent
 
 } // namespace cutefish::ui
