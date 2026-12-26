@@ -48,7 +48,7 @@ public:
     // when it has been written over since.
     void setSource(std::string path);
     const std::string& source() const { return m_source; }
-    // Through the freedesktop thumbnail cache, as Cutefish's
+    // Through the freedesktop thumbnail cache, as Mori's
     // "image://thumbnailer/" provider: a thumbnail big enough for the source
     // size is read from ~/.cache/thumbnails, or made and stored there.
     void setThumbnail(bool thumbnail);

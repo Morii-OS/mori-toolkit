@@ -21,11 +21,24 @@ set(po_directory ${SOURCE_DIRECTORY}/po)
 set(template ${po_directory}/${DOMAIN}.pot)
 set(extracted ${CMAKE_CURRENT_BINARY_DIR}/${DOMAIN}.pot)
 file(MAKE_DIRECTORY ${po_directory})
+
+# The address names this repository, not the gettext domain, which is a legacy
+# package name; so it is taken from the template rather than derived here.
+set(bugs_address "https://github.com/Morii-OS")
+if(EXISTS ${template})
+    file(STRINGS ${template} bugs_line LIMIT_COUNT 1 REGEX "^\"Report-Msgid-Bugs-To: ")
+    string(REGEX REPLACE "^\"Report-Msgid-Bugs-To: " "" bugs_from_template "${bugs_line}")
+    string(REGEX REPLACE "\\\\n\"$" "" bugs_from_template "${bugs_from_template}")
+    if(bugs_from_template MATCHES "^https?://")
+        set(bugs_address "${bugs_from_template}")
+    endif()
+endif()
+
 execute_process(
     COMMAND ${XGETTEXT} --from-code=UTF-8 --add-comments=TRANSLATORS: --add-location=file --no-wrap
             --keyword=tr --keyword=trc:1c,2 --keyword=trn:1,2 --keyword=trNoop
             --keyword=dtr:2 --keyword=dtrc:2c,3 --keyword=dtrn:2,3
-            --package-name=${DOMAIN} --msgid-bugs-address=https://github.com/cutefishos
+            --package-name=${DOMAIN} --msgid-bugs-address=${bugs_address}
             -o ${extracted} ${files}
     WORKING_DIRECTORY ${SOURCE_DIRECTORY}
     RESULT_VARIABLE result)

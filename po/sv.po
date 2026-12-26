@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: cutefish-toolkit\n"
-"Report-Msgid-Bugs-To: https://github.com/cutefishos/cutefish-toolkit/issues\n"
+"Report-Msgid-Bugs-To: https://github.com/Morii-OS/mori-toolkit/issues\n"
 "POT-Creation-Date: 2026-10-19 22:12+0800\n"
 "PO-Revision-Date: 2026-12-03 21:16+0100\n"
 "Last-Translator: Daniel Nylander <po@danielnylander.se>\n"
