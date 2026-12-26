@@ -16,12 +16,9 @@ static constexpr const char* kService = "org.cutefish.Services";
 static constexpr const char* kPath = "/org/cutefish/Services/Appearance";
 static constexpr const char* kInterface = "org.cutefish.Services.Appearance";
 
-// The accents, in the order of the setting's index. The list is the toolkit's, not
-// a copy kept here: Mori Settings draws its picker from accent::all() too, so index
-// 0 means Mori sage in both.
-static const Color kAccents[] = { accent::sage, accent::blue, accent::red, accent::green,
-                                  accent::lavender, accent::purple, accent::pink, accent::orange,
-                                  accent::grey };
+// The accents come from accent::all in ui/theme.h, which is the same list Mori
+// Settings draws its picker from, so index 0 means Mori sage in both. Nothing here
+// repeats it: a second list is how the two got out of step in the first place.
 
 AppearanceWatcher::AppearanceWatcher(base::dbus::Connection& connection)
     : m_connection(connection)
@@ -154,11 +151,13 @@ void AppearanceWatcher::apply(sd_bus_message* reply)
     sd_bus_message_exit_container(reply);
 
     Theme theme = dark ? Theme::dark() : Theme::light();
-    if (accent >= 0 && accent < int(std::size(kAccents)))
-        theme.highlight = kAccents[accent];
-        // The accent carries labels as well as fills, and four of them are too light
-        // for white, so the label colour follows the accent rather than the theme.
-        theme.highlightedText = accent::readableTextOn(theme.highlight);
+    if (accent >= 0 && accent < accent::count)
+        theme.highlight = accent::all[accent];
+    // The accent carries labels as well as fills, and four of them are too light for
+    // white, so the label colour follows the accent rather than the theme. This is
+    // deliberately outside the range check: a theme with no saved accent still needs a
+    // readable label colour for the accent it does have.
+    theme.highlightedText = accent::readableTextOn(theme.highlight);
     theme.fontPointSize = pointSize;
     theme.fontFamily = family;
     theme.fixedFontFamily = fixedFamily;
