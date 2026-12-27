@@ -181,6 +181,13 @@ target_link_libraries(cutefish-toolkit-wayland-tests PRIVATE cutefish-toolkit GT
 
 gtest_discover_tests(cutefish-toolkit-wayland-tests PROPERTIES FIXTURES_REQUIRED isolation)
 
+# The fetch scripts are how third-party sources and a prebuilt binary reach a
+# machine that then builds with them, so what they refuse is tested here, against
+# fixtures this script makes and a host on 127.0.0.1. It needs no checkout, no
+# build and no network.
+add_test(NAME fetch-verification COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/fetch-verification.sh)
+set_tests_properties(fetch-verification PROPERTIES TIMEOUT 900)
+
 # The last test fails when a test left a process behind or ran outside the
 # launcher; ctest runs it after every other test, also when only some are
 # chosen.

@@ -26,10 +26,23 @@ WORK=.skia-fetch
 ATTEMPTS=${MORI_FETCH_ATTEMPTS:-3}
 [[ "$ATTEMPTS" =~ ^[1-9]$ ]] || { echo "MORI_FETCH_ATTEMPTS must be a digit, using 3" >&2; ATTEMPTS=3; }
 
-mkdir -p "$(dirname "$0")/../third_party"
-cd "$(dirname "$0")/../third_party"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+mkdir -p "$SCRIPT_DIR/../third_party"
+cd "$SCRIPT_DIR/../third_party"
 
 log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
+
+# Both pins have to be there in the form git reports them, because everything
+# below decides what to believe by comparing against them: a blank or a typo has
+# to stop the fetch, and must never read as "any revision will do".
+if [[ ! "$SKIA_REVISION" =~ ^[0-9a-f]{40}$ ]]; then
+  log "$SKIA_BRANCH revision '$SKIA_REVISION' is not a git object id: not fetching"
+  exit 1
+fi
+if [[ ! "$SKIA_TREE" =~ ^[0-9a-f]{40}$ ]]; then
+  log "$SKIA_BRANCH tree '$SKIA_TREE' is not a git object id: not fetching"
+  exit 1
+fi
 
 # try_host <url>: one host, at most $ATTEMPTS tries with a growing pause.
 # Ends with the revision in $WORK, or removes it. Returns 2 for a host that
@@ -97,4 +110,9 @@ for file in BUILD.gn include/core/SkCanvas.h; do
   [[ -s "$file" ]] || { log "$SKIA_REVISION is incomplete, $file is missing"; exit 1; }
 done
 
-[[ -x bin/gn ]] || python3 bin/fetch-gn
+# GN is a prebuilt binary, from a URL that resolves to whatever Google currently
+# publishes under that revision and with no check of its own, so it comes through
+# scripts/fetch-gn.sh, which compares it against scripts/gn-checksums.txt and
+# leaves nothing in bin/ that it has not verified. Upstream's bin/fetch-gn is
+# still what names the revision; fetch-gn.sh stops if that is not the pinned one.
+"$SCRIPT_DIR/fetch-gn.sh" "$PWD"
