@@ -185,7 +185,15 @@ gtest_discover_tests(cutefish-toolkit-wayland-tests PROPERTIES FIXTURES_REQUIRED
 # machine that then builds with them, so what they refuse is tested here, against
 # fixtures this script makes and a host on 127.0.0.1. It needs no checkout, no
 # build and no network.
-add_test(NAME fetch-verification COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/fetch-verification.sh)
+#
+# It goes through ${CMAKE_TEST_LAUNCHER} like the translation test in
+# cmake/CutefishTranslations.cmake does, because tests/isolate.py fails the run
+# for any test whose command is not the launcher. add_test() does not apply that
+# prefix on its own, so a script test written without it passes `ctest -R` and
+# fails `isolation-check`, which is the shape of mistake this comment exists to
+# prevent.
+add_test(NAME fetch-verification
+    COMMAND ${CMAKE_TEST_LAUNCHER} ${CMAKE_CURRENT_SOURCE_DIR}/fetch-verification.sh)
 set_tests_properties(fetch-verification PROPERTIES TIMEOUT 900)
 
 # The last test fails when a test left a process behind or ran outside the
