@@ -1,4 +1,10 @@
 {
+ "reference": {
+  "file": "mori-bloom-reference.png",
+  "sha256": "8e1c21b73cd0399cc74880caa1edffa726858d4160053826a40d26b8d3ef6b0d",
+  "width": 886,
+  "height": 1774
+ },
  "canvas": 1000.0,
  "markHeightUnits": 880.0,
  "petalW": 392.35,

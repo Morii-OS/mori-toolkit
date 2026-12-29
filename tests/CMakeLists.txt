@@ -134,6 +134,15 @@ target_compile_definitions(cutefish-toolkit-branding-tests
 target_link_libraries(cutefish-toolkit-branding-tests PRIVATE GTest::gtest_main)
 gtest_discover_tests(cutefish-toolkit-branding-tests PROPERTIES FIXTURES_REQUIRED isolation)
 
+# The provenance gate, as a test rather than a note in a README: the identity set has to
+# be checkable on a host that cannot run the generator (no numpy, no scikit-image), which
+# is every packaging host and every CI container. It is stdlib Python and four file reads,
+# so it costs nothing and fails the build when data/brand stops agreeing with itself.
+add_test(NAME MoriIdentitySet
+    COMMAND python3 ${PROJECT_SOURCE_DIR}/scripts/check-identity.py)
+set_tests_properties(MoriIdentitySet PROPERTIES
+    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+
 # A headless application on the test's session bus, in a process of its own.
 add_executable(cutefish-toolkit-headless-bus-tests headless_bus/headless_bus_test.cpp)
 target_link_libraries(cutefish-toolkit-headless-bus-tests PRIVATE cutefish-toolkit GTest::gtest)

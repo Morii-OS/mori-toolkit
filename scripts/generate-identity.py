@@ -34,8 +34,10 @@ Usage, from the repository root:
 Requires numpy, scipy and scikit-image.
 """
 
+import hashlib
 import json
 import os
+import struct
 import sys
 
 import numpy as np
@@ -304,7 +306,15 @@ def main():
         open(os.path.join(out, f"{stem}.svg"), "w").write(
             mark_document("currentColor", mode, gs, profiles))
         written.append(f"{stem}.svg")
-    geom = {"canvas": CANVAS, "markHeightUnits": MARK_HEIGHT_UNITS,
+    with open(reference, "rb") as handle:
+        digest = hashlib.sha256(handle.read()).hexdigest()
+    with open(reference, "rb") as handle:
+        header = handle.read(24)
+    # A PNG's IHDR: width and height as big-endian 32-bit integers at offset 16.
+    pixels = struct.unpack(">II", header[16:24]) if header[:8] == b"\x89PNG\r\n\x1a\n" else (0, 0)
+    geom = {"reference": {"file": os.path.basename(reference), "sha256": digest,
+                          "width": pixels[0], "height": pixels[1]},
+            "canvas": CANVAS, "markHeightUnits": MARK_HEIGHT_UNITS,
             "petalW": round(G["PW"], 2), "petalH": round(G["PH"], 2),
             "gutterX": round(G["GX"], 2), "gutterY": round(G["GY"], 2),
             "sideRadius": round(G["R_SIDE"], 2), "innerRadius": round(G["R_INNER"], 2),
