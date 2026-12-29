@@ -97,6 +97,7 @@ void AppearanceWatcher::apply(sd_bus_message* reply)
     bool dark = Theme::current().darkMode;
     int accent = 0;
     double pointSize = Theme::current().fontPointSize;
+    int weight = Theme::current().fontWeight;
     std::string family = Theme::current().fontFamily;
     std::string fixedFamily = Theme::current().fixedFontFamily;
     std::string iconTheme = Theme::current().iconTheme;
@@ -128,6 +129,8 @@ void AppearanceWatcher::apply(sd_bus_message* reply)
             sd_bus_message_read(reply, "i", &value);
             if (key == "accentColor")
                 accent = value;
+            else if (key == "systemFontWeight" && value >= 100 && value <= 900)
+                weight = value;
         } else if (type == "d") {
             double value = 0;
             sd_bus_message_read(reply, "d", &value);
@@ -159,6 +162,7 @@ void AppearanceWatcher::apply(sd_bus_message* reply)
     // readable label colour for the accent it does have.
     theme.highlightedText = accent::readableTextOn(theme.highlight);
     theme.fontPointSize = pointSize;
+    theme.fontWeight = weight;
     theme.fontFamily = family;
     theme.fixedFontFamily = fixedFamily;
     theme.iconTheme = iconTheme;

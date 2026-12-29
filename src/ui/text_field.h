@@ -48,7 +48,8 @@ public:
     void setValidator(std::function<bool(const std::string& text)> validator);
     // Logical pixels; 0 follows the theme.
     void setFontSize(double size);
-    // 400 unless set, as a CSS weight.
+    // 0 - the default - follows the theme's weight; any other number is a CSS
+    // weight kept for this field.
     void setFontWeight(int weight);
     // The text centred in the field while it fits, as horizontalAlignment
     // Text.AlignHCenter; the placeholder too.

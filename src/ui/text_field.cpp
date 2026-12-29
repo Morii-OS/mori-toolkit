@@ -47,6 +47,13 @@ static constexpr double kUnboundedWidth = 1e6;
 // gfx::RenderText::kPasswordReplacementChar.
 static constexpr const char* kPasswordDot = "\u2022";
 
+// The weight the field's text is drawn at. An unset one follows the session's, so
+// what the appearance decides for labels decides for entries too.
+static int usedWeight(int weight)
+{
+    return weight > 0 ? weight : Theme::current().fontWeight;
+}
+
 // UTF-16 code units before the byte offset, as the paragraph counts.
 static size_t utf16Index(const std::string& text, size_t offset)
 {
@@ -88,7 +95,8 @@ struct TextField::Private
     EditableText savedEdit;
     std::function<bool(const std::string&)> validator;
     double fontSize = 0;
-    int weight = 400;
+    // 0 follows the theme's weight, as a label's does.
+    int weight = 0;
     bool centred = false;
     bool rightAligned = false;
     std::string family;
@@ -195,7 +203,7 @@ struct TextField::Private
         const TextContext& context = Application::instance()->text();
         const Theme& theme = Theme::current();
         const Color color = textColor ? textColor->resolve() : enabled ? theme.text : theme.disabledText;
-        const textlayout::TextStyle normal = context.style(fontSize, weight, color, family);
+        const textlayout::TextStyle normal = context.style(fontSize, usedWeight(weight), color, family);
         textlayout::ParagraphStyle style;
         style.setTextStyle(normal);
         style.setMaxLines(1);
@@ -247,7 +255,7 @@ struct TextField::Private
             return placeholderParagraph.get();
         const TextContext& context = Application::instance()->text();
         const Color ink = placeholderColor ? placeholderColor->resolve() : color(ColorId::TextFieldPlaceholder);
-        const textlayout::TextStyle style = context.style(fontSize, weight, ink, family);
+        const textlayout::TextStyle style = context.style(fontSize, usedWeight(weight), ink, family);
         textlayout::ParagraphStyle paragraphStyle;
         paragraphStyle.setTextStyle(style);
         if (centred)
@@ -420,7 +428,7 @@ double TextField::baseline() const
     const TextContext& context = Application::instance()->text();
     const TextLayoutMode mode = textLayoutMode();
     const TextLineBox line =
-        textLineBoxes(text, context.typeface(d->weight, d->family).get(), d->pixelSize(), mode.scale, mode.hinted)
+        textLineBoxes(text, context.typeface(usedWeight(d->weight), d->family).get(), d->pixelSize(), mode.scale, mode.hinted)
             .front();
     return (geometry().height - line.height) / 2 + line.ascent;
 }
@@ -695,7 +703,7 @@ void TextField::paint(Painter& painter)
     const double pixelSize = d->pixelSize();
     const bool hinted = textLayoutMode().hinted;
     const TextLineBox line =
-        textLineBoxes(text, context.typeface(d->weight, d->family).get(), pixelSize, scale, hinted).front();
+        textLineBoxes(text, context.typeface(usedWeight(d->weight), d->family).get(), pixelSize, scale, hinted).front();
     const double originX = content.x + d->alignX(width) - d->scrollX;
     const double lineTop = (bounds.height - line.height) / 2;
     const PointF offset = painter.offset();
@@ -986,7 +994,7 @@ TextInputState TextField::textInputState() const
     // The state follows an edit before it is painted; lay the new text out first.
     textlayout::Paragraph* paragraph = d->layout(isEnabled());
     const double x = padding + d->alignX(contentWidth()) + d->caretX(d->caretDisplayOffset()) - d->scrollX;
-    const double height = textLineBoxes(paragraph, Application::instance()->text().typeface(d->weight, d->family).get(),
+    const double height = textLineBoxes(paragraph, Application::instance()->text().typeface(usedWeight(d->weight), d->family).get(),
                                         d->pixelSize(), scale, mode.hinted)
                               .front()
                               .height;

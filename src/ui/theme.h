@@ -40,6 +40,10 @@ struct Theme
     // The appearance's fixed-pitch family; empty for the platform's default.
     std::string fixedFontFamily;
     double fontPointSize = 9;
+    // How heavy ordinary text is: 400, 500, 600 or 700. A label that asks for a
+    // weight of its own keeps it; the ones that say nothing are drawn here, so
+    // the choice reaches the whole desktop at once.
+    int fontWeight = 400;
     std::string iconTheme = "Cutefish";
     // The compositor's window corners on large panels.
     bool continuousCorners = true;

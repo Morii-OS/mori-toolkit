@@ -95,6 +95,50 @@ TEST(LabelTest, SpansCarryTheirOwnWeight)
     EXPECT_GT(hosted.label->sizeHint().width, regular);
 }
 
+// The appearance decides one weight for the whole session, and the labels that
+// asked for none are drawn at it: Settings' Fonts page, the menu bar's clock and
+// every untitled form field change together rather than one at a time.
+TEST(LabelTest, FollowsTheThemeWeightUntilGivenOne)
+{
+    const Theme saved = Theme::current();
+    EXPECT_EQ(saved.fontWeight, 400);
+
+    Theme theme = saved;
+    theme.fontFamily = "Noto Sans";
+    theme.fontWeight = 400;
+    Theme::setCurrent(theme);
+
+    Hosted hosted({300, 40});
+    hosted.label->setText("Session text weight");
+    hosted.layout();
+    EXPECT_EQ(hosted.label->weight(), 400);
+    const double regular = hosted.label->sizeHint().width;
+
+    Hosted styled({300, 40});
+    styled.label->setText("Session text weight");
+    styled.label->setWeight(600);
+    styled.layout();
+    const double styledWidth = styled.label->sizeHint().width;
+    EXPECT_GT(styledWidth, regular);
+
+    theme.fontWeight = 700;
+    Theme::setCurrent(theme);
+    hosted.layout();
+    styled.layout();
+    EXPECT_EQ(hosted.label->weight(), 700);
+    EXPECT_GT(hosted.label->sizeHint().width, regular);
+    // A weight of its own is kept, whatever the session asks for.
+    EXPECT_EQ(styled.label->weight(), 600);
+    EXPECT_NEAR(styled.label->sizeHint().width, styledWidth, 0.5);
+
+    // Back to the lightest setting, which is what the label fell back to.
+    theme.fontWeight = 400;
+    Theme::setCurrent(theme);
+    hosted.layout();
+    EXPECT_NEAR(hosted.label->sizeHint().width, regular, 0.5);
+    Theme::setCurrent(saved);
+}
+
 TEST(LabelTest, PlacesItsBaselineAsAlignedLabelDoes)
 {
     for (const double scale : {1.0, 1.25, 1.5, 2.0}) {
