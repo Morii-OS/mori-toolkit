@@ -138,10 +138,15 @@ gtest_discover_tests(cutefish-toolkit-branding-tests PROPERTIES FIXTURES_REQUIRE
 # be checkable on a host that cannot run the generator (no numpy, no scikit-image), which
 # is every packaging host and every CI container. It is stdlib Python and four file reads,
 # so it costs nothing and fails the build when data/brand stops agreeing with itself.
+#
+# add_test() does not apply CMAKE_TEST_LAUNCHER, so the launcher is named here: the gate
+# still reads only the source tree, and tests/isolate.py's last test fails any test that
+# reaches the build without it.
 add_test(NAME MoriIdentitySet
-    COMMAND python3 ${PROJECT_SOURCE_DIR}/scripts/check-identity.py)
+    COMMAND ${CMAKE_TEST_LAUNCHER} ${CUTEFISH_PYTHON} ${PROJECT_SOURCE_DIR}/scripts/check-identity.py)
 set_tests_properties(MoriIdentitySet PROPERTIES
-    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
+    FIXTURES_REQUIRED isolation)
 
 # A headless application on the test's session bus, in a process of its own.
 add_executable(cutefish-toolkit-headless-bus-tests headless_bus/headless_bus_test.cpp)
