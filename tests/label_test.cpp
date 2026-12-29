@@ -10,6 +10,7 @@
 #include "ui/label.h"
 #include "ui/layout.h"
 #include "ui/test_input.h"
+#include "ui/theme.h"
 #include "ui/window.h"
 
 using namespace cutefish::ui;
