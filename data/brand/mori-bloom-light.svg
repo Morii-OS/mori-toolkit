@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">
+<title>Mori Bloom</title>
+<g fill="#000000"><path d="M91.07,60.41L305.21,60.41A178.22,178.22 0 0 1 483.43,238.63L483.43,443.36A41.72,41.72 0 0 1 441.71,485.08L269.29,485.08A178.22,178.22 0 0 1 91.07,306.87L91.07,60.41Z" fill="url(#fold-A-light)"/>
+<path d="M91.07,60.41L305.21,60.41A178.22,178.22 0 0 1 483.43,238.63L483.43,443.36A41.72,41.72 0 0 1 441.71,485.08L269.29,485.08A178.22,178.22 0 0 1 91.07,306.87L91.07,60.41Z" transform="rotate(180 500.00 500.00)" fill="url(#fold-A-light)"/>
+<path d="M694.79,60.41L908.93,60.41L908.93,306.87A178.22,178.22 0 0 1 730.71,485.08L558.29,485.08A41.72,41.72 0 0 1 516.57,443.36L516.57,238.63A178.22,178.22 0 0 1 694.79,60.41Z" fill="url(#fold-B-light)"/>
+<path d="M694.79,60.41L908.93,60.41L908.93,306.87A178.22,178.22 0 0 1 730.71,485.08L558.29,485.08A41.72,41.72 0 0 1 516.57,443.36L516.57,238.63A178.22,178.22 0 0 1 694.79,60.41Z" transform="rotate(180 500.00 500.00)" fill="url(#fold-B-light)"/></g>
+<defs><linearGradient id="fold-A-light" gradientUnits="userSpaceOnUse" x1="91.07" y1="485.08" x2="483.43" y2="60.41"><stop offset="0.0000" stop-opacity="0.1261"/><stop offset="0.2500" stop-opacity="0.2146"/><stop offset="0.5000" stop-opacity="0.2949"/><stop offset="0.7500" stop-opacity="0.1048"/><stop offset="1.0000" stop-opacity="0.0589"/></linearGradient><linearGradient id="fold-B-light" gradientUnits="userSpaceOnUse" x1="908.93" y1="485.08" x2="516.57" y2="60.41"><stop offset="0.0000" stop-opacity="0.8980"/><stop offset="0.2500" stop-opacity="0.9294"/><stop offset="0.5000" stop-opacity="0.8929"/><stop offset="0.7500" stop-opacity="0.8236"/><stop offset="1.0000" stop-opacity="0.8640"/></linearGradient></defs>
+</svg>

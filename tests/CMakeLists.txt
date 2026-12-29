@@ -121,6 +121,19 @@ add_executable(cutefish-toolkit-gl-interface-tests gpu/gl_interface_test.cpp)
 target_link_libraries(cutefish-toolkit-gl-interface-tests PRIVATE cutefish-toolkit skia GTest::gtest GTest::gtest_main)
 gtest_discover_tests(cutefish-toolkit-gl-interface-tests PROPERTIES FIXTURES_REQUIRED isolation)
 
+# The branding resolver is std and stat() and nothing else, so it is compiled from
+# source here rather than reached through the toolkit library. That makes it the one
+# identity check that runs with no display, no Qt and no installed tree, which is what
+# a packaging host needs before it ships a brand directory.
+add_executable(cutefish-toolkit-branding-tests
+    ${PROJECT_SOURCE_DIR}/src/ui/branding.cpp
+    branding_test.cpp)
+target_include_directories(cutefish-toolkit-branding-tests PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_compile_definitions(cutefish-toolkit-branding-tests
+    PRIVATE MORI_BRAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}/data/brand")
+target_link_libraries(cutefish-toolkit-branding-tests PRIVATE GTest::gtest_main)
+gtest_discover_tests(cutefish-toolkit-branding-tests PROPERTIES FIXTURES_REQUIRED isolation)
+
 # A headless application on the test's session bus, in a process of its own.
 add_executable(cutefish-toolkit-headless-bus-tests headless_bus/headless_bus_test.cpp)
 target_link_libraries(cutefish-toolkit-headless-bus-tests PRIVATE cutefish-toolkit GTest::gtest)
