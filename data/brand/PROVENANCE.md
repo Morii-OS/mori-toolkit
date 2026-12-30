@@ -35,7 +35,17 @@ It recovers ink coverage by un-premultiplying each panel against that panel's ow
 fits a rounded rectangle to each of the four petals by maximising IoU, averages the fits
 over the reference's own 180-degree pairs so the result is exactly symmetric, and carries
 the fold inside each petal as measured gradient stops. It needs numpy, scipy and
-scikit-image. The committed SVGs are byte for byte what it writes - `tests/branding_test.cpp`
+scikit-image.
+
+Every fold stop names the master's own ink. This is not decoration: a `<stop>` with no
+`stop-color` is **black**, because a gradient replaces the fill of the path it is applied
+to instead of shading the group around it, so a light-ink master whose stops carried only
+`stop-opacity` rasterised as a black mark and `-dark` came out the file `-light` already
+was. The 1.4 boot splash was the surface that showed it — the field went pure black and
+the bloom went with it. `scripts/check-identity.py` and
+`tests/branding_test.cpp::AFoldStopThatNamesNoColourWouldPaintTheMarkBlack` now both
+inspect the stops, and a flat (`-symbolic`, `-micro`) master is checked to carry no
+gradient at all. The committed SVGs are byte for byte what it writes - `tests/branding_test.cpp`
 and a regeneration diff both say so - and the three variants (tone, symbolic, micro) differ
 only in the gutter opening that a rasterisation test at 22 px and 16 px showed to be
 necessary, because the reference's own 4 % gutter is half a pixel there and the four petals

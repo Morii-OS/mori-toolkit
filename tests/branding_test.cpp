@@ -205,6 +205,48 @@ TEST(CommittedBrandingAssets, EachInkVariantCarriesTheInkItsNamePromises)
     EXPECT_NE(readFile(dir + "/mori-bloom.svg").find("fill=\"currentColor\""), std::string::npos);
 }
 
+// Every <stop> in a tone master paints the mark. SVG's default stop colour is black and
+// a gradient replaces the fill of the path it is applied to rather than shading the group
+// around it, so a fold whose stops carry only stop-opacity rasterises as a black bloom no
+// matter what the group says. That is how the boot splash lost its mark on a black field:
+// the group check above passed, -dark and -light came out pixel-for-pixel the same, and
+// nothing until a screenshot noticed.
+TEST(CommittedBrandingAssets, AFoldStopThatNamesNoColourWouldPaintTheMarkBlack)
+{
+    const std::string dir = MORI_BRAND_SOURCE_DIR;
+    const auto stopTags = [](const std::string& svg) {
+        std::vector<std::string> tags;
+        for (size_t at = svg.find("<stop"); at != std::string::npos; at = svg.find("<stop", at + 1))
+            tags.push_back(svg.substr(at, svg.find('>', at) - at));
+        return tags;
+    };
+    const auto unpainted = [&dir, &stopTags](const std::string& name, const std::string& ink) {
+        int missing = 0;
+        for (const std::string& tag : stopTags(readFile(dir + '/' + name)))
+            if (tag.find("stop-color=\"" + ink + "\"") == std::string::npos)
+                ++missing;
+        return missing;
+    };
+
+    // The tone master is the measured fold, so it has stops to check at all.
+    EXPECT_FALSE(stopTags(readFile(dir + "/mori-bloom-dark.svg")).empty());
+    EXPECT_EQ(unpainted("mori-bloom-dark.svg", "#FFFFFF"), 0);
+    EXPECT_EQ(unpainted("mori-bloom-light.svg", "#000000"), 0);
+    // The unthemed master has to follow the caller's colour in the fold too, or a mark
+    // drawn with `color: white` arrives as white petals around a black fold.
+    EXPECT_EQ(unpainted("mori-bloom.svg", "currentColor"), 0);
+
+    // The flattened families carry no fold at panel size, so there is nothing there to
+    // get wrong; a gradient appearing in one of them is a change of design, not a fix.
+    for (const char* stem : {"mori-bloom-symbolic", "mori-bloom-micro"}) {
+        for (const char* ground : {"-dark", "-light"}) {
+            const std::string name = std::string(stem) + ground + ".svg";
+            ASSERT_FALSE(readFile(dir + '/' + name).empty()) << name;
+            EXPECT_TRUE(stopTags(readFile(dir + '/' + name)).empty()) << name;
+        }
+    }
+}
+
 TEST(CommittedBrandingAssets, ThePetalShapeIsCommonAndOnlyTheGutterMoves)
 {
     const std::string dir = MORI_BRAND_SOURCE_DIR;

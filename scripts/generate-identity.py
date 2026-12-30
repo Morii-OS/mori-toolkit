@@ -17,7 +17,8 @@ What it does, in order:
   3. averages the four fits over the reference's own 180-degree pairs, so the mark is
      exactly symmetric;
   4. measures the fold inside each petal as the ink profile across the petal's short
-     axis, and carries it into the master as gradient stops;
+     axis, and carries it into the master as gradient stops that name the master's own
+     ink on every stop;
   5. emits the tone master, the symbolic master for panels and menus, and the micro
      master for 16 px, each in dark-ink and light-ink form.
 
@@ -245,6 +246,7 @@ def mark_document(source, mode, gutter_scale, profiles):
     """
     g = G
     ink = INK.get(source, "currentColor")
+    fold_ink = ink if ink in INK.values() else "currentColor"
     theme = source if source in INK else "dark"
     geo = geometry_for(g, gutter_scale)
     defs, body = [], []
@@ -267,10 +269,17 @@ def mark_document(source, mode, gutter_scale, profiles):
             else:
                 (x1, y1), (x2, y2) = (ox + g["PW"], oy + g["PH"]), (ox, oy)
             gid = f"fold-{variant}-{theme}"
+            # A <stop> with no stop-color is black, whatever the group around it is
+            # filled with: the gradient replaces the fill rather than modulating it. The
+            # fold therefore has to name the master's own ink on every stop, or the
+            # light-ink master rasterises as a black mark and -dark and -light come out
+            # identical. currentColor is the neutral master's ink, and a renderer that
+            # resolves it on the <stop> is the same one that resolves the group fill.
             defs.append(f'<linearGradient id="{gid}" gradientUnits="userSpaceOnUse" '
                         f'x1="{x1:.2f}" y1="{y1:.2f}" x2="{x2:.2f}" y2="{y2:.2f}">'
                         + "".join(f'<stop offset="{i / (len(stops) - 1):.4f}" '
-                                  f'stop-opacity="{v:.4f}"/>' for i, v in enumerate(stops))
+                                  f'stop-color="{fold_ink}" stop-opacity="{v:.4f}"/>'
+                                  for i, v in enumerate(stops))
                         + "</linearGradient>")
             body.append(f'<path d="{path}" fill="url(#{gid})"/>')
             body.append(f'<path d="{path}" transform="{geo["half"]}" fill="url(#{gid})"/>')

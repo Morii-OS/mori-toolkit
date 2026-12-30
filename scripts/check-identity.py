@@ -38,6 +38,10 @@ INK = {"-dark": "#FFFFFF", "-light": "#000000"}
 # The keys the consumers read. render.py in mori-boot-theme draws GRUB's mark out of
 # these numbers, and its ci-brand.sh asks for the same list; a key dropped here silently
 # changes a boot menu rather than a header.
+# The tone family is the mark with its measured fold; the symbolic and micro families
+# are the same geometry flattened, so they carry no gradients at all.
+TONE_MASTERS = ("mori-bloom.svg", "mori-bloom-dark.svg", "mori-bloom-light.svg")
+
 GEOMETRY_KEYS = ("canvas", "petalW", "petalH", "gutterX", "gutterY", "sideRadius",
                  "innerRadius", "markW", "markH")
 
@@ -64,6 +68,17 @@ def png_size(path):
 def read(path):
     with open(path, encoding="utf-8") as handle:
         return handle.read()
+
+
+def gradients(body):
+    """[(gradient id, [(stop attributes, ...), ...]), ...] in document order."""
+    found = []
+    for block in re.finditer(r"<linearGradient\b(.*?)</linearGradient>", body, re.S):
+        ident = re.search(r'\bid="([^"]+)"', block.group(1))
+        stops = [dict(re.findall(r'(\w[\w-]*)="([^"]*)"', m.group(0)))
+                 for m in re.finditer(r"<stop\b[^>]*/?>", block.group(1))]
+        found.append((ident.group(1) if ident else "?", stops))
+    return found
 
 
 def check_reference(brand):
@@ -98,6 +113,36 @@ def check_reference(brand):
     return digest
 
 
+def check_folds(name, body, want):
+    """Every gradient stop has to name the ink, because a bare <stop> is black.
+
+    A gradient replaces the fill of the path it is applied to rather than modulating the
+    fill of the group around it, and SVG's default stop colour is black. So a light-ink
+    master whose fold stops carry only stop-opacity rasterises as a black mark, and
+    -dark comes out pixel-for-pixel the mark -light already was. That is what the boot
+    splash shipped with: the field went black, the bloom went with it, and the group
+    attribute this script used to check said nothing about it.
+    """
+    stops = [(gid, stop) for gid, found in gradients(body) for stop in found]
+    if not stops:
+        # A flat master (symbolic, micro) carries no fold at all by design: at panel size
+        # the measured profile is a few pixels wide. Only a tone master is expected to.
+        if name in TONE_MASTERS:
+            fail(f"{name}: a tone master with no fold gradient is not the measured mark")
+        return
+    if not name.endswith("-dark.svg") and not name.endswith("-light.svg"):
+        return
+    # One line per gradient rather than per stop: a file that forgets the colour on
+    # every stop has the one bug, and twenty copies of it hide the second problem.
+    for gid in dict.fromkeys(gid for gid, _ in stops):
+        bad = sorted({stop.get("stop-color", "").strip() or "(absent, so black)"
+                      for g, stop in stops if g == gid
+                      and stop.get("stop-color", "").strip().upper() != want.upper()})
+        if bad:
+            fail(f"{name}: gradient {gid} stops are {', '.join(bad)} while the file's "
+                 f"name promises {want} ink")
+
+
 def check_masters(brand):
     for name in MASTERS:
         path = os.path.join(brand, name)
@@ -124,6 +169,7 @@ def check_masters(brand):
         if f'fill="{want}"' not in body:
             fail(f"{name}: no fill=\"{want}\", though its name promises the ink for a "
                  + ("dark" if ground == "-dark" else "light") + " ground")
+        check_folds(name, body, want)
 
 
 def check_installed():
@@ -190,4 +236,5 @@ if __name__ == "__main__":
     if problems:
         sys.exit(1)
     print(f"ok: {len(MASTERS)} files in {os.path.relpath(brand, ROOT)}, the reference is the "
-          "one they record, each master is inked as its name says, and CMake installs all of them")
+          "one they record, each master is inked as its name says down to every fold stop, "
+          "and CMake installs all of them")
