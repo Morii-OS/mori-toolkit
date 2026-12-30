@@ -148,6 +148,15 @@ set_tests_properties(MoriIdentitySet PROPERTIES
     WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
     FIXTURES_REQUIRED isolation)
 
+# The corner-radius scale, checked rather than trusted: the values, the comment that
+# documents what takes each one, and every number written outside it. Stdlib Python and
+# a read of src/, so it runs anywhere the build runs.
+add_test(NAME MoriDesignTokens
+    COMMAND ${CMAKE_TEST_LAUNCHER} ${CUTEFISH_PYTHON} ${PROJECT_SOURCE_DIR}/scripts/check-design-tokens.py)
+set_tests_properties(MoriDesignTokens PROPERTIES
+    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
+    FIXTURES_REQUIRED isolation)
+
 # A headless application on the test's session bus, in a process of its own.
 add_executable(cutefish-toolkit-headless-bus-tests headless_bus/headless_bus_test.cpp)
 target_link_libraries(cutefish-toolkit-headless-bus-tests PRIVATE cutefish-toolkit GTest::gtest)

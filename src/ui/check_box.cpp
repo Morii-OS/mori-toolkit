@@ -16,7 +16,6 @@ namespace cutefish::ui {
 
 static constexpr SizeF kIndicator = {20, 20};
 static constexpr double kPadding = 4;
-static constexpr double kRadius = 6;
 static constexpr double kCheckSize = 14;
 // The focus ring, three pixels outside the indicator.
 static constexpr double kRingInset = 3;
@@ -62,7 +61,10 @@ void CheckBox::paintIndicator(Painter& painter, const RectF& rect)
     painter.save();
     if (!isEnabled())
         painter.multiplyOpacity(0.45);
-    paintPlate(painter, rect, kRadius, isChecked(), hasVisibleFocus(), true);
+    // The scale's smallest step, so a check box's plate is as round as the scroll
+    // bar beside it and the chips inside a card, rather than a number this file kept
+    // to itself.
+    paintPlate(painter, rect, Theme::current().smallRadius, isChecked(), hasVisibleFocus(), true);
     painter.restore();
     m_check->setOpacity(isEnabled() ? 1 : 0.45);
 }

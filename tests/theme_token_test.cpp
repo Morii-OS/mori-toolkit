@@ -120,6 +120,9 @@ TEST(MoriTokensTest, MetricScaleIsMonotonic)
     EXPECT_LT(theme.mediumRadius, theme.bigRadius);
     EXPECT_LT(theme.bigRadius, theme.hugeRadius);
     EXPECT_GE(theme.windowRadius, theme.hugeRadius);
+    // A panel is the roundest thing on the desktop: it floats over everything, is
+    // wider than a window and has no title bar carrying the curve.
+    EXPECT_GE(theme.panelRadius, theme.windowRadius);
     EXPECT_GT(theme.fontPointSize, 6.0);
     EXPECT_LT(theme.fontPointSize, 24.0);
     EXPECT_GT(theme.fontSize(), theme.smallFontSize());
@@ -135,6 +138,7 @@ TEST(MoriTokensTest, LightAndDarkShareMetrics)
     EXPECT_EQ(light.bigRadius, dark.bigRadius);
     EXPECT_EQ(light.hugeRadius, dark.hugeRadius);
     EXPECT_EQ(light.windowRadius, dark.windowRadius);
+    EXPECT_EQ(light.panelRadius, dark.panelRadius);
     EXPECT_EQ(light.smallSpacing, dark.smallSpacing);
     EXPECT_EQ(light.mediumSpacing, dark.mediumSpacing);
     EXPECT_EQ(light.largeSpacing, dark.largeSpacing);
