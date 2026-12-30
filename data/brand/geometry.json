@@ -1,0 +1,88 @@
+{
+ "reference": {
+  "file": "mori-bloom-reference.png",
+  "sha256": "8e1c21b73cd0399cc74880caa1edffa726858d4160053826a40d26b8d3ef6b0d",
+  "width": 886,
+  "height": 1774
+ },
+ "canvas": 1000.0,
+ "markHeightUnits": 880.0,
+ "petalW": 392.35,
+ "petalH": 424.67,
+ "gutterX": 33.15,
+ "gutterY": 29.83,
+ "sideRadius": 178.22,
+ "innerRadius": 41.72,
+ "markW": 817.85,
+ "markH": 879.17,
+ "symbolicGutterScale": 2.4,
+ "microGutterScale": 3.2,
+ "referenceFit": {
+  "LT": {
+   "box": [
+    -1,
+    0,
+    242,
+    254
+   ],
+   "radii": [
+    1.7,
+    109.7,
+    24.8,
+    109.0
+   ],
+   "iou": 0.9986
+  },
+  "RT": {
+   "box": [
+    261,
+    0,
+    232,
+    255
+   ],
+   "radii": [
+    103.2,
+    0.0,
+    106.8,
+    27.1
+   ],
+   "iou": 0.9972
+  },
+  "LB": {
+   "box": [
+    0,
+    272,
+    242,
+    258
+   ],
+   "radii": [
+    102.5,
+    25.8,
+    112.3,
+    0.0
+   ],
+   "iou": 0.9984
+  },
+  "RB": {
+   "box": [
+    261,
+    272,
+    231,
+    258
+   ],
+   "radii": [
+    23.0,
+    110.5,
+    2.5,
+    106.3
+   ],
+   "iou": 0.9961
+  }
+ },
+ "referenceIoU": {
+  "LT": 0.9986,
+  "RT": 0.9972,
+  "LB": 0.9984,
+  "RB": 0.9961
+ }
+}

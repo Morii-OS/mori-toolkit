@@ -121,6 +121,42 @@ add_executable(cutefish-toolkit-gl-interface-tests gpu/gl_interface_test.cpp)
 target_link_libraries(cutefish-toolkit-gl-interface-tests PRIVATE cutefish-toolkit skia GTest::gtest GTest::gtest_main)
 gtest_discover_tests(cutefish-toolkit-gl-interface-tests PROPERTIES FIXTURES_REQUIRED isolation)
 
+# The branding resolver is std and stat() and nothing else, so it is compiled from
+# source here rather than reached through the toolkit library. That makes it the one
+# identity check that runs with no display, no Qt and no installed tree, which is what
+# a packaging host needs before it ships a brand directory.
+add_executable(cutefish-toolkit-branding-tests
+    ${PROJECT_SOURCE_DIR}/src/ui/branding.cpp
+    branding_test.cpp)
+target_include_directories(cutefish-toolkit-branding-tests PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_compile_definitions(cutefish-toolkit-branding-tests
+    PRIVATE MORI_BRAND_SOURCE_DIR="${PROJECT_SOURCE_DIR}/data/brand")
+target_link_libraries(cutefish-toolkit-branding-tests PRIVATE GTest::gtest_main)
+gtest_discover_tests(cutefish-toolkit-branding-tests PROPERTIES FIXTURES_REQUIRED isolation)
+
+# The provenance gate, as a test rather than a note in a README: the identity set has to
+# be checkable on a host that cannot run the generator (no numpy, no scikit-image), which
+# is every packaging host and every CI container. It is stdlib Python and four file reads,
+# so it costs nothing and fails the build when data/brand stops agreeing with itself.
+#
+# add_test() does not apply CMAKE_TEST_LAUNCHER, so the launcher is named here: the gate
+# still reads only the source tree, and tests/isolate.py's last test fails any test that
+# reaches the build without it.
+add_test(NAME MoriIdentitySet
+    COMMAND ${CMAKE_TEST_LAUNCHER} ${CUTEFISH_PYTHON} ${PROJECT_SOURCE_DIR}/scripts/check-identity.py)
+set_tests_properties(MoriIdentitySet PROPERTIES
+    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
+    FIXTURES_REQUIRED isolation)
+
+# The corner-radius scale, checked rather than trusted: the values, the comment that
+# documents what takes each one, and every number written outside it. Stdlib Python and
+# a read of src/, so it runs anywhere the build runs.
+add_test(NAME MoriDesignTokens
+    COMMAND ${CMAKE_TEST_LAUNCHER} ${CUTEFISH_PYTHON} ${PROJECT_SOURCE_DIR}/scripts/check-design-tokens.py)
+set_tests_properties(MoriDesignTokens PROPERTIES
+    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
+    FIXTURES_REQUIRED isolation)
+
 # A headless application on the test's session bus, in a process of its own.
 add_executable(cutefish-toolkit-headless-bus-tests headless_bus/headless_bus_test.cpp)
 target_link_libraries(cutefish-toolkit-headless-bus-tests PRIVATE cutefish-toolkit GTest::gtest)

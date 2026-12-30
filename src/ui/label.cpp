@@ -112,6 +112,13 @@ void Label::setWeight(int weight)
     invalidate();
 }
 
+// A label that set no weight follows the session's, so the appearance's one
+// choice reaches the text nobody styled by hand.
+int Label::weight() const
+{
+    return m_weight > 0 ? m_weight : Theme::current().fontWeight;
+}
+
 void Label::setColor(std::optional<ColorRecipe> color)
 {
     if (sameColor(color, m_color))
@@ -169,7 +176,7 @@ void Label::setFixedLineHeight(double height)
 std::vector<TextLineBox> Label::lineBoxes(textlayout::Paragraph* text, double scale) const
 {
     const TextContext& context = Application::instance()->text();
-    std::vector<TextLineBox> lines = textLineBoxes(text, context.typeface(m_weight, m_family).get(), pixelSize(), scale, hintedLayout());
+    std::vector<TextLineBox> lines = textLineBoxes(text, context.typeface(weight(), m_family).get(), pixelSize(), scale, hintedLayout());
     if (m_fixedLineHeight > 0) {
         for (size_t i = 0; i < lines.size(); ++i) {
             lines[i].top = double(i) * m_fixedLineHeight;
@@ -247,19 +254,19 @@ double Label::snapped(double value) const
 double Label::ascent() const
 {
     const TextContext& context = Application::instance()->text();
-    return context.metrics(context.typeface(m_weight, m_family).get(), pixelSize(), currentScale(), hintedLayout()).ascent;
+    return context.metrics(context.typeface(weight(), m_family).get(), pixelSize(), currentScale(), hintedLayout()).ascent;
 }
 
 double Label::descent() const
 {
     const TextContext& context = Application::instance()->text();
-    return context.metrics(context.typeface(m_weight, m_family).get(), pixelSize(), currentScale(), hintedLayout()).descent;
+    return context.metrics(context.typeface(weight(), m_family).get(), pixelSize(), currentScale(), hintedLayout()).descent;
 }
 
 double Label::xHeight() const
 {
     const TextContext& context = Application::instance()->text();
-    return context.metrics(context.typeface(m_weight, m_family).get(), pixelSize(), currentScale(), hintedLayout()).xHeight;
+    return context.metrics(context.typeface(weight(), m_family).get(), pixelSize(), currentScale(), hintedLayout()).xHeight;
 }
 
 double Label::baselinePadding() const
@@ -351,7 +358,7 @@ double Label::baselineOffset() const
 double Label::capHeight() const
 {
     const TextContext& context = Application::instance()->text();
-    const textlayout::TextStyle style = context.style(m_fontSize, m_weight, Theme::current().text, m_family);
+    const textlayout::TextStyle style = context.style(m_fontSize, weight(), Theme::current().text, m_family);
     textlayout::ParagraphStyle paragraphStyle;
     paragraphStyle.setTextStyle(style);
     auto builder = textlayout::ParagraphBuilder::make(paragraphStyle, context.fontCollection(), context.unicode());
@@ -487,7 +494,7 @@ void Label::paintText(Painter& painter, PointF shift, std::optional<Color> color
         if (boxes.empty())
             return;
         SkFontMetrics metrics;
-        SkFont font(context.typeface(m_weight, m_family), SkScalar(pixelSize()));
+        SkFont font(context.typeface(weight(), m_family), SkScalar(pixelSize()));
         font.getMetrics(&metrics);
         if (!metrics.hasUnderlinePosition(&metrics.fUnderlinePosition)
             || !metrics.hasUnderlineThickness(&metrics.fUnderlineThickness)) {
@@ -664,7 +671,7 @@ std::unique_ptr<textlayout::Paragraph> Label::build(const std::string* text, con
     const TextContext& context = Application::instance()->text();
     const Theme& theme = Theme::current();
     const Color color = m_color ? m_color->resolve() : theme.text;
-    textlayout::TextStyle style = context.style(m_fontSize, m_weight, color, m_family);
+    textlayout::TextStyle style = context.style(m_fontSize, weight(), color, m_family);
     for (const auto& [feature, value] : m_features)
         style.addFontFeature(SkString(feature.c_str()), value);
 
@@ -710,7 +717,7 @@ std::unique_ptr<textlayout::Paragraph> Label::build(const std::string* text, con
         for (const Span& span : m_spans) {
             textlayout::TextStyle spanStyle = style;
             if (span.weight > 0 || span.italic)
-                spanStyle.setFontStyle(SkFontStyle(span.weight > 0 ? span.weight : m_weight, SkFontStyle::kNormal_Width,
+                spanStyle.setFontStyle(SkFontStyle(span.weight > 0 ? span.weight : weight(), SkFontStyle::kNormal_Width,
                                                    span.italic ? SkFontStyle::kItalic_Slant
                                                                : SkFontStyle::kUpright_Slant));
             const std::string content = withBreaks(span.text, offset);

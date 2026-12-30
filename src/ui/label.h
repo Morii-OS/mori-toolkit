@@ -64,6 +64,9 @@ public:
     // OpenType features, such as {"tnum", 1} for figures of one width.
     void setFontFeatures(std::vector<std::pair<std::string, int>> features);
     void setWeight(int weight);
+    // What the text is drawn at: the label's own weight, or the theme's when it
+    // asked for none.
+    int weight() const;
     // Empty follows the theme's.
     void setFontFamily(std::string family);
     // Unset follows the theme's text colour, as does a recipe naming theme colours.
@@ -206,7 +209,8 @@ private:
     std::vector<Span> m_spans;
     std::vector<std::pair<std::string, int>> m_features;
     double m_fontSize = 0;
-    int m_weight = 400;
+    // 0 follows the theme's weight, as the font size and family do.
+    int m_weight = 0;
     std::string m_family;
     bool m_fadesWhenDisabled = true;
     bool m_subpixel = true;

@@ -68,6 +68,7 @@ set(CUTEFISH_TOOLKIT_PUBLIC_HEADERS
     ui/animation.h
     ui/application.h
     ui/bitmap.h
+    ui/branding.h
     ui/bitmap_painter.h
     ui/canvas_2d.h
     ui/blurred_copy.h
@@ -214,6 +215,7 @@ add_library(cutefish-toolkit SHARED
     ui/raster_image.cpp
     ui/path.cpp
     ui/bitmap.cpp
+    ui/branding.cpp
     ui/bitmap_painter.cpp
     ui/canvas_2d.cpp
     ui/dmabuf_image.cpp
@@ -343,11 +345,32 @@ target_include_directories(cutefish-toolkit PRIVATE ${Jxl_INCLUDE_DIRS})
 target_compile_definitions(cutefish-toolkit PRIVATE
     CUTEFISH_JXL_LIBRARY="${CUTEFISH_jxl_SONAME}"
     CUTEFISH_JXL_THREADS_LIBRARY="${CUTEFISH_jxl_threads_SONAME}"
+    MORI_BRAND_INSTALL_DIR="${CMAKE_INSTALL_FULL_DATADIR}/mori/brand"
 )
 
 install(TARGETS cutefish-toolkit EXPORT CutefishToolkitTargets
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
 )
+
+# The Mori Bloom masters. They are installed here rather than left to each component
+# because the whole point of the set is that the menu bar, the About page, the login
+# screen and the boot splash all draw the same file. Regenerate them with
+# `scripts/generate-identity.py <reference.png> data/brand`; the committed SVGs are
+# exactly what that script writes for the approved reference sheet, and
+# tests/branding_test.cpp checks the installed set for the properties every consumer
+# relies on - the ink each file carries, the shared petal shape, the widening gutters.
+install(FILES ${PROJECT_SOURCE_DIR}/data/brand/mori-bloom.svg
+              ${PROJECT_SOURCE_DIR}/data/brand/mori-bloom-dark.svg
+              ${PROJECT_SOURCE_DIR}/data/brand/mori-bloom-light.svg
+              ${PROJECT_SOURCE_DIR}/data/brand/mori-bloom-symbolic.svg
+              ${PROJECT_SOURCE_DIR}/data/brand/mori-bloom-symbolic-dark.svg
+              ${PROJECT_SOURCE_DIR}/data/brand/mori-bloom-symbolic-light.svg
+              ${PROJECT_SOURCE_DIR}/data/brand/mori-bloom-micro.svg
+              ${PROJECT_SOURCE_DIR}/data/brand/mori-bloom-micro-dark.svg
+              ${PROJECT_SOURCE_DIR}/data/brand/mori-bloom-micro-light.svg
+              ${PROJECT_SOURCE_DIR}/data/brand/geometry.json
+              ${PROJECT_SOURCE_DIR}/data/brand/tone.json
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/mori/brand)
 
 foreach(header ${CUTEFISH_TOOLKIT_PUBLIC_HEADERS})
     get_filename_component(directory ${header} DIRECTORY)

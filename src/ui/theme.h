@@ -25,11 +25,32 @@ struct Theme
     Color highlight;
     Color highlightedText;
 
+    // The corner radii. This is the whole scale: a surface takes the radius of its
+    // kind, never a number of its own, so a panel in the shell and a card in Mori
+    // Settings with the same kind of corner really do have the same corner.
+    //
+    //   smallRadius   8   artwork inside a card, a scroll bar, a snapped chip,
+    //                     the small plates of the workspace overview
+    //   mediumRadius 10   a button, a combo box, a toast, a tooltip's bubble
+    //   bigRadius    12   a card, a list row, a Control Center tile, a notification
+    //   hugeRadius   14   the roundest control a card holds; nothing in the tree
+    //                     takes this today, and the scale keeps its place
+    //   windowRadius 14   a window, a menu, a dialog, a window-shaped ghost such
+    //                     as the snap preview, which is the window it predicts
+    //   panelRadius  16   a surface the shell floats over the desktop: the Control
+    //                     Center, a status panel, the OSD, the capture toolbar, the
+    //                     clipboard picker. Wider than a window, with no title bar
+    //                     to carry the curve, so it takes the roundest corner.
+    //
+    // A look pack may still override a component's radius, and Settings ▸ Menu the
+    // bar's; those are deliberate choices, not drift. scripts/check-design-tokens.py
+    // fails a build that writes a corner radius somewhere else.
     double smallRadius = 8;
     double mediumRadius = 10;
     double bigRadius = 12;
     double hugeRadius = 14;
     double windowRadius = 14;
+    double panelRadius = 16;
 
     double smallSpacing = 6;
     double mediumSpacing = 9;
@@ -40,6 +61,10 @@ struct Theme
     // The appearance's fixed-pitch family; empty for the platform's default.
     std::string fixedFontFamily;
     double fontPointSize = 9;
+    // How heavy ordinary text is: 400, 500, 600 or 700. A label that asks for a
+    // weight of its own keeps it; the ones that say nothing are drawn here, so
+    // the choice reaches the whole desktop at once.
+    int fontWeight = 400;
     std::string iconTheme = "Cutefish";
     // The compositor's window corners on large panels.
     bool continuousCorners = true;

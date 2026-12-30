@@ -98,7 +98,10 @@ std::string Theme::currentIconTheme()
 
 void Theme::setCurrent(const Theme& theme)
 {
-    const bool fontChanged = theme.fontFamily != s_current.fontFamily;
+    // A heavier weight is a different face, so the cached typefaces and the
+    // measured widths of every label go with it.
+    const bool fontChanged = theme.fontFamily != s_current.fontFamily
+            || theme.fontWeight != s_current.fontWeight;
     {
         const std::lock_guard lock(s_iconThemeMutex);
         s_current = theme;

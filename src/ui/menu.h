@@ -90,6 +90,10 @@ public:
     void setItemFontFamily(size_t index, std::string family);
     // The row at most this wide, its text elided.
     void setItemMaximumWidth(size_t index, double width);
+    // The rows as they were added, separators included: how many there are, and whether
+    // this one shows. A hidden row takes no place, no key and no highlight.
+    size_t itemCount() const { return m_items.size(); }
+    bool isItemVisible(size_t index) const { return index < m_items.size() && m_items[index].visible; }
     // What the menu is for as a submenu of a main menu; none by default.
     void setRole(MenuRole role);
     MenuRole role() const { return m_role; }
