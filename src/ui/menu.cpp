@@ -337,7 +337,7 @@ protected:
                 continue;
             }
             if (int(i) == m_current && m_menu->m_items[row.index].enabled) {
-                painter.drawRoundedRect(row.rect, {theme.windowRadius - kContentMargin, 0, themeCorners()},
+                painter.drawRoundedRect(row.rect, {m_menu->cornerRadius() - kContentMargin, 0, themeCorners()},
                                         color(ColorId::MenuHighlight));
             }
         }
@@ -761,7 +761,7 @@ protected:
         const RectF body = shape().bodyRect();
         // The scroll view reaches the right edge, so its bar runs along it.
         m_scroll->setGeometry(body.adjusted(kContentMargin, kVerticalContentMargin, 0, -kVerticalContentMargin));
-        const double corner = ScrollBar::cornerPadding(Theme::current().windowRadius);
+        const double corner = ScrollBar::cornerPadding(m_menu->cornerRadius());
         m_scroll->setVerticalBarPadding(corner - kVerticalContentMargin, corner - kVerticalContentMargin);
         // Only as wide as its bar, so the pointer over the rows finds the scroll view.
         if (m_indicator) {
@@ -783,7 +783,7 @@ protected:
         if (isShaped())
             painter.fillPath(shape().path(), theme.secondBackground);
         else
-            painter.fillRoundedRect(localRect(), theme.windowRadius, theme.secondBackground);
+            painter.fillRoundedRect(localRect(), m_menu->cornerRadius(), theme.secondBackground);
     }
 
     void pointerMove(const PointerEvent& event) override { m_rows->pointerMoved(mapToWindow(event.position)); }
@@ -1007,12 +1007,37 @@ void Menu::setArrow(BubbleShape::Edge edge, PointF target)
     m_arrowTarget = target;
 }
 
+void Menu::setCornerRadius(double radius)
+{
+    const double fitted = std::max(0.0, radius);
+    if (m_cornerRadius && *m_cornerRadius == fitted)
+        return;
+    m_cornerRadius = fitted;
+    // The corners are what the fill, the lit row, the scroll bar's padding and the
+    // compositor's lens are all drawn with, so a menu that is already on screen goes
+    // through the path a change of its items takes: laid out, drawn and blurred again
+    // with the number it has been given now.
+    itemsChanged();
+}
+
+double Menu::cornerRadius() const
+{
+    if (m_cornerRadius)
+        return *m_cornerRadius;
+    // A submenu is one shape with the menu it hangs off, which is what a chain of menus
+    // opened from a single bar row looks like: the number chosen at the top reaches every
+    // level rather than the top level alone.
+    if (m_parentMenu)
+        return m_parentMenu->cornerRadius();
+    return Theme::current().windowRadius;
+}
+
 BubbleShape Menu::bubble(SizeF size, double arrowPosition) const
 {
     BubbleShape shape;
     shape.width = size.width;
     shape.height = size.height;
-    shape.radius = Theme::current().windowRadius;
+    shape.radius = cornerRadius();
     shape.continuousCorners = m_continuousCorners;
     shape.arrowEdge = m_arrowEdge;
     shape.arrowPosition = arrowPosition;
@@ -1203,10 +1228,10 @@ void Menu::applyBlur(SizeF size, double arrowPosition)
     if (m_arrowEdge != BubbleShape::Edge::None || m_continuousCorners) {
         // The glass is the body, masked by the whole outline.
         const BubbleShape shape = bubble(size, arrowPosition);
-        m_window->setBackgroundBlur(shape.bodyRect(), Theme::current().windowRadius);
+        m_window->setBackgroundBlur(shape.bodyRect(), cornerRadius());
         m_window->setBackgroundBlurShape(shape.path());
     } else {
-        m_window->setBackgroundBlur({0, 0, size.width, size.height}, Theme::current().windowRadius);
+        m_window->setBackgroundBlur({0, 0, size.width, size.height}, cornerRadius());
     }
 }
 

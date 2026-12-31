@@ -464,6 +464,48 @@ TEST(MenuTest, ScrollBarsRunAlongTheEdgeClearOfTheCorners)
     }
 }
 
+// The corners a menu draws are its own to be told, because a surface whose rounding a
+// person chose - the menu bar, whose band, plates and panels are one number in Settings -
+// has to be able to hand that number to the menus hanging off it. Untouched, a menu draws
+// the theme's window radius, which is what every menu in the toolkit has always drawn, and
+// a submenu is one shape with the menu it hangs off.
+TEST(MenuTest, ChosenCornersAreTheCornersTheMenuDraws)
+{
+    Fixture f;
+    ASSERT_DOUBLE_EQ(Theme::current().windowRadius, f.menu.cornerRadius());
+    Menu unrelated;
+    EXPECT_DOUBLE_EQ(Theme::current().windowRadius, unrelated.cornerRadius());
+
+    Menu *deeper = f.menu.addSubmenu("More");
+    deeper->addItem("Inside", [] {});
+    ASSERT_DOUBLE_EQ(Theme::current().windowRadius, deeper->cornerRadius());
+
+    f.menu.setCornerRadius(6);
+    EXPECT_DOUBLE_EQ(6, f.menu.cornerRadius());
+    EXPECT_DOUBLE_EQ(6, deeper->cornerRadius());
+    // A menu nobody spoke to still draws the theme's.
+    EXPECT_DOUBLE_EQ(Theme::current().windowRadius, unrelated.cornerRadius());
+    // No corners is the same thing as a square, and nothing in between is negative.
+    f.menu.setCornerRadius(-8);
+    EXPECT_DOUBLE_EQ(0, f.menu.cornerRadius());
+
+    // The corners are what the popup is drawn with, and a menu that is already on screen
+    // is drawn again with the number it has been given now.
+    f.menu.setCornerRadius(Theme::current().windowRadius);
+    f.menu.popup(&f.window, {20, 20});
+    ASSERT_TRUE(f.menu.isOpen());
+    cutefish::base::EventLoop &loop = Application::instance()->loop();
+    const auto settle = [&loop] {
+        loop.startTimer(std::chrono::milliseconds(50), false, [&loop] { loop.quit(); });
+        loop.run();
+    };
+    settle();
+    EXPECT_EQ(f.menu.window()->grab().pixel(0, 0).a, 0);
+    f.menu.setCornerRadius(0);
+    settle();
+    EXPECT_GT(f.menu.window()->grab().pixel(0, 0).a, 0);
+}
+
 TEST(MenuTest, EscapeAndDismissalClose)
 {
     Fixture f;

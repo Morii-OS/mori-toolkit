@@ -123,6 +123,14 @@ public:
     }
     // Continuous corners on the body; circular by default.
     void setContinuousCorners(bool continuous) { m_continuousCorners = continuous; }
+    // The corners this menu draws with, instead of the theme's window radius. A surface
+    // whose rounding a person chose - the menu bar, whose band, plates and panels are one
+    // number in Settings - hands that number to the menus that hang from it, so the row
+    // of menus at one end of the bar and the panels at the other are the same shape.
+    // Unset, every menu keeps the theme's window radius, which is what every menu in the
+    // toolkit has always drawn.
+    void setCornerRadius(double radius);
+    double cornerRadius() const;
     // Where the menu stays, in the window's coordinates, as
     // MenuPopupWindow's availableGeometry; unset, the window's screen size.
     void setAvailableGeometry(std::optional<RectF> geometry) { m_availableGeometry = geometry; }
@@ -225,6 +233,8 @@ private:
     double m_arrowWidth = BubbleShape().arrowWidth;
     double m_arrowLength = BubbleShape().arrowLength;
     std::optional<RectF> m_availableGeometry;
+    // The corners chosen for this menu, empty while it draws the theme's window radius.
+    std::optional<double> m_cornerRadius;
     MenuRole m_role = MenuRole::None;
     // Set while a main menu shows this menu.
     std::function<void()> m_changed;
