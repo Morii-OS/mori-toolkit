@@ -7,6 +7,7 @@
 #include <functional>
 #include <future>
 #include <string>
+#include <systemd/sd-bus.h>
 #include <thread>
 #include <unistd.h>
 
