@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <fcntl.h>
@@ -445,6 +446,23 @@ void MethodCall::replyError(const std::string& name, const std::string& message)
 
 // The connections shared per loop, on the loop's thread.
 static thread_local std::map<std::pair<EventLoop*, Connection::Bus>, std::unique_ptr<Connection>> s_shared;
+// Connections whose bus died. A caller holds the Connection by pointer, so the
+// one it was given stays alive; it just stops being the one a new caller gets.
+// A bus that cannot be opened at all is not cached either, so a bus that is down
+// costs one open attempt per ask, as it always did.
+static thread_local std::deque<std::unique_ptr<Connection>> s_retired;
+
+static const char* busName(Connection::Bus bus)
+{
+    return bus == Connection::Bus::Session ? "session" : "system";
+}
+
+// An environment variable as the bus lookup sees it.
+static std::string environment(const char* name)
+{
+    const char* value = std::getenv(name);
+    return value && *value ? std::string(value) : std::string("(unset)");
+}
 
 static Connection* shared(Connection::Bus bus, EventLoop* loop)
 {
@@ -455,8 +473,19 @@ static Connection* shared(Connection::Bus bus, EventLoop* loop)
 
     const auto key = std::make_pair(loop, bus);
     const auto it = s_shared.find(key);
-    if (it != s_shared.end())
+    if (it != s_shared.end() && it->second->isUsable())
         return it->second.get();
+
+    if (it != s_shared.end()) {
+        // An sd_bus that lost its socket never gets it back, so the shared
+        // connection of a bus that went away - the session bus of a user whose
+        // login took longer than the compositor's start, say - would be a dead
+        // object handed to everyone who asks afterwards, forever. Retire it and
+        // let the next open() try the bus again.
+        CF_WARNING(cfDBus) << "The" << busName(bus) << "bus connection is dead; opening another one";
+        s_retired.push_back(std::move(it->second));
+        s_shared.erase(it);
+    }
 
     std::unique_ptr<Connection> connection = Connection::open(bus, loop);
     if (!connection)
@@ -486,14 +515,26 @@ std::unique_ptr<Connection> Connection::open(Bus bus, EventLoop* loop)
 
     sd_bus* connection = nullptr;
     const int r = bus == Bus::Session ? sd_bus_open_user(&connection) : sd_bus_open_system(&connection);
-    if (r < 0)
+    if (r < 0) {
+        // The caller gets a null connection and, more importantly, the log says
+        // what was asked for and what stopped it. A shell that cannot reach the
+        // session bus loses its menu bar, its dock and its launcher, and every
+        // one of those says so as "cannot own <name>" - which describes the
+        // consequence and not the reason, and leaves nobody looking at the bus.
+        CF_WARNING(cfDBus) << "Cannot reach the" << busName(bus) << "bus:" << strerror(-r) << "; address"
+                           << (bus == Bus::Session ? environment("DBUS_SESSION_BUS_ADDRESS")
+                                                   : environment("DBUS_SYSTEM_BUS_ADDRESS"))
+                           << ", XDG_RUNTIME_DIR" << environment("XDG_RUNTIME_DIR");
         return nullptr;
-    return std::unique_ptr<Connection>(new Connection(connection, *loop));
+    }
+    return std::unique_ptr<Connection>(new Connection(connection, *loop, bus));
 }
 
-Connection::Connection(sd_bus* bus, EventLoop& loop)
+Connection::Connection(sd_bus* bus, EventLoop& loop, Bus kind)
     : m_bus(bus)
     , m_loop(loop)
+    , m_kind(kind)
+    , m_post(loop.handle())
 {
     m_events = EPOLLIN;
     m_watch = m_loop.watch(sd_bus_get_fd(m_bus), m_events, [this](uint32_t) { process(); });
@@ -518,9 +559,27 @@ Connection::~Connection()
     sd_bus_flush_close_unref(m_bus);
 }
 
+bool Connection::isUsable() const
+{
+    return m_bus && sd_bus_is_open(m_bus) > 0;
+}
+
 void Connection::process()
 {
-    while (sd_bus_process(m_bus, nullptr) > 0) {
+    while (true) {
+        const int r = sd_bus_process(m_bus, nullptr);
+        if (r > 0)
+            continue;
+        if (r < 0 && !m_breakageLogged) {
+            // And it is said once, because everything exported on this
+            // connection is gone from here on: the shell that loses its bus
+            // loses its menu bar, its dock and its launcher with it, and the
+            // only place sd-bus says why is this loop.
+            m_breakageLogged = true;
+            CF_WARNING(cfDBus) << "Lost the" << busName(m_kind) << "bus:" << strerror(-r)
+                               << "; everything exported on it is gone until it is opened again";
+        }
+        return;
     }
 }
 
@@ -569,6 +628,20 @@ std::string Connection::uniqueName() const
 bool Connection::onOwnerThread() const
 {
     return std::this_thread::get_id() == m_ownerThread;
+}
+
+bool Connection::handOff(std::function<void()> work) const
+{
+    if (onOwnerThread()) {
+        work();
+        return true;
+    }
+    // Only the loop's death gets a line: a worker posting to a live loop is
+    // doing what this is for, and it would say so on every call.
+    if (!m_post.post(std::move(work)))
+        CF_WARNING(cfDBus) << "The" << busName(m_kind) << "bus work from another thread was dropped;"
+                              " the loop that owned the connection is gone";
+    return false;
 }
 
 Message Connection::newMethodCall(const std::string& service, const std::string& path,
@@ -639,6 +712,40 @@ static int replied(sd_bus_message* message, void* data, sd_bus_error*)
 PendingCall Connection::callAsync(const Message& call, std::function<void(const Reply&)> done,
                                   std::chrono::microseconds timeout) const
 {
+    if (!onOwnerThread()) {
+        // The call was built on this thread, where nothing else can reach it,
+        // and goes out on the thread the connection belongs to. Putting it on
+        // the wire here would be the second thread inside one sd_bus, and the
+        // answer to that is not a race that usually goes unnoticed: the reply
+        // queue is a plain list, so replies get paired with the wrong calls and
+        // sd-bus ends on one of its own assertions. A call handed over cannot be
+        // cancelled by the caller - there is no slot yet - so the handle comes
+        // back empty and the bus keeps the call until it is answered.
+        Message deferred = call;
+        if (!handOff([this, deferred, done = std::move(done), timeout] {
+                auto* callback = new ReplyCallback(done);
+                sd_bus_slot* slot = nullptr;
+                const int r = deferred.isNull()
+                                  ? -EINVAL
+                                  : sd_bus_call_async(m_bus, &slot, deferred.get(), replied, callback,
+                                                      uint64_t(timeout.count()));
+                if (r < 0) {
+                    // Same answer as a call that cannot be sent on the owner's
+                    // own thread: the caller hears that it will not be answered.
+                    if (done)
+                        done(Reply({}, toError(nullptr, r)));
+                    delete callback;
+                    return;
+                }
+                sd_bus_slot_set_destroy_callback(slot, deleteCallback<ReplyCallback>);
+                sd_bus_slot_set_floating(slot, true);
+                sd_bus_slot_unref(slot);
+            }))
+            CF_WARNING(cfDBus) << "An async D-Bus call could not be handed to the thread that owns the"
+                               << busName(m_kind) << "bus connection";
+        return {};
+    }
+
     auto* callback = new ReplyCallback(std::move(done));
     sd_bus_slot* slot = nullptr;
     const int r = call.isNull() ? -EINVAL
@@ -659,10 +766,20 @@ bool Connection::send(const Message& message) const
 {
     if (message.isNull())
         return false;
+    if (!onOwnerThread())
+        // Signals and no-reply calls are fire-and-forget by nature; the thread
+        // that owns the connection puts this one on the wire.
+        return handOff([this, message] { sendNow(message); });
+    sendNow(message);
+    return true;
+}
+
+void Connection::sendNow(const Message& message) const
+{
     uint8_t type = 0;
     if (sd_bus_message_get_type(message.get(), &type) >= 0 && type == SD_BUS_MESSAGE_METHOD_CALL)
         sd_bus_message_set_expect_reply(message.get(), false);
-    return sd_bus_send(m_bus, message.get(), nullptr) >= 0;
+    sd_bus_send(m_bus, message.get(), nullptr);
 }
 
 using SignalCallback = std::function<void(const Message&)>;
@@ -678,6 +795,8 @@ static int signalled(sd_bus_message* message, void* data, sd_bus_error*)
 
 Match Connection::subscribe(const MatchRule& rule, std::function<void(const Message&)> callback) const
 {
+    if (refusedOffThread("match", rule.toString()))
+        return {};
     auto* data = new SignalCallback(std::move(callback));
     sd_bus_slot* slot = nullptr;
     if (sd_bus_add_match_async(m_bus, &slot, rule.toString().c_str(), signalled, nullptr, data) < 0) {
@@ -737,6 +856,8 @@ NameWatch Connection::watchName(const std::string& name,
 
 bool Connection::requestName(const std::string& name) const
 {
+    if (refusedOffThread("own", name))
+        return false;
     // -EALREADY: this connection owns it already, which is what was asked.
     const int r = sd_bus_request_name(m_bus, name.c_str(), 0);
     return r >= 0 || r == -EALREADY;
@@ -744,6 +865,8 @@ bool Connection::requestName(const std::string& name) const
 
 bool Connection::requestName(const std::string& name, uint32_t flags) const
 {
+    if (refusedOffThread("own", name))
+        return false;
     uint64_t sdFlags = 0;
     if (flags & AllowReplacement)
         sdFlags |= SD_BUS_NAME_ALLOW_REPLACEMENT;
@@ -753,11 +876,33 @@ bool Connection::requestName(const std::string& name, uint32_t flags) const
         sdFlags |= SD_BUS_NAME_QUEUE;
     // Positive for the primary owner, 0 when queued, -EALREADY when it was.
     const int r = sd_bus_request_name(m_bus, name.c_str(), sdFlags);
+    if (r == 0) {
+        // Said out loud because it is not a refusal: the request is still in
+        // front of this connection and the name may be ours a moment later. A
+        // caller that treats it as a failure drops a service it actually has.
+        CF_INFO(cfDBus) << "The request for" << name << "is queued behind the bus handshake";
+    }
     return r > 0 || r == -EALREADY;
+}
+
+bool Connection::refusedOffThread(const char* action, const std::string& name) const
+{
+    if (onOwnerThread())
+        return false;
+    // Unlike a call, this cannot be handed to the owner's thread and still give
+    // the caller its answer: owning a name, exporting an object or registering a
+    // match is state of the connection itself, and the caller has to hear that it
+    // did not happen. Refusing is also what keeps the connection to one thread,
+    // which is the thing sd-bus cannot survive twice.
+    CF_WARNING(cfDBus) << "Refused to" << action << name << "on the" << busName(m_kind)
+                       << "bus: this thread does not own the connection";
+    return true;
 }
 
 void Connection::releaseName(const std::string& name) const
 {
+    if (refusedOffThread("release", name))
+        return;
     sd_bus_release_name(m_bus, name.c_str());
 }
 
@@ -1022,6 +1167,16 @@ bool Object::publish()
 {
     if (!m_connection)
         return false;
+
+    if (!m_connection->onOwnerThread()) {
+        // What is exported lives in the connection, not in a message: registering
+        // it from a second thread is the corruption sd-bus answers with its own
+        // assertions, and a service that is not exported answers to nothing while
+        // looking exactly as if it were.
+        CF_WARNING(cfDBus) << "Refused to export" << m_path
+                           << "from a thread that does not own the bus connection";
+        return false;
+    }
 
     if (m_table) {
         m_table->object = nullptr;

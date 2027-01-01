@@ -17,15 +17,12 @@
 #include <vector>
 
 #include "base/dbus_types.h"
+#include "base/event_loop.h"
 
 struct sd_bus;
 struct sd_bus_message;
 struct sd_bus_slot;
 struct sd_bus_vtable;
-
-namespace cutefish::base {
-class EventLoop;
-}
 
 namespace cutefish::base::dbus {
 
@@ -236,15 +233,24 @@ public:
     sd_bus* bus() const { return m_bus; }
     std::string uniqueName() const;
 
+    // Whether this connection can still carry anything. An sd_bus whose socket
+    // went away - the bus daemon restarted, the handshake failed later on - stays
+    // open as an object forever and answers every request with an error, so a
+    // caller that wants the bus rather than a corpse asks this. session() and
+    // system() answer with a live connection, replacing a dead one.
+    bool isUsable() const;
+
     // Whether the calling thread is the one whose event loop dispatches this
     // connection. An sd_bus connection is worked by that loop's fd watch, and
     // libsystemd keeps its readers, writers and pending-call lists on the
     // assumption that one thread does that work; a second thread inside the
     // same connection is not a race that usually shows, it is a corrupted
-    // message queue. So every call on a connection - waiting or async - belongs
-    // on this thread, and a worker that wants something from the bus hands the
-    // asking back to the loop instead of doing it here. call() enforces it,
-    // because waiting off-thread is the form that was seen to kill a shell.
+    // message queue - replies paired with the wrong calls, and an end on
+    // sd-bus's own assertions. So every call on a connection belongs on this
+    // thread: a blocking call made elsewhere is refused, an async one is
+    // handed to the loop and sent from there, and what would change the
+    // connection itself - a name owned, a match registered, an object exported
+    // - is refused too, loudly.
     bool onOwnerThread() const;
 
     Message newMethodCall(const std::string& service, const std::string& path, const std::string& interface,
@@ -289,12 +295,33 @@ public:
     void releaseName(const std::string& name) const;
 
 private:
-    Connection(sd_bus* bus, EventLoop& loop);
+    Connection(sd_bus* bus, EventLoop& loop, Bus kind);
     void process();
     void prepare();
+    // Runs the work here when this thread is the one the connection belongs to,
+    // and hands it to that thread otherwise. False means the work did not run
+    // here: it is queued, or the loop is gone and it was dropped. Everything
+    // that touches sd_bus goes through this, because a second thread inside one
+    // connection does not merely race - it mis-pairs replies, and ends in
+    // sd-bus's own assertions. See onOwnerThread().
+    bool handOff(std::function<void()> work) const;
+    // True, with the reason said, when this thread is not the one the connection
+    // belongs to. Owning a name, releasing one, registering a match: these are
+    // state of the connection rather than a message on its way, so they are
+    // refused where an async call would be handed over.
+    bool refusedOffThread(const char* action, const std::string& name) const;
+    // Puts one message on the wire. Only ever the owner's thread.
+    void sendNow(const Message& message) const;
 
     sd_bus* m_bus = nullptr;
     EventLoop& m_loop;
+    const Bus m_kind;
+    // The loop's handle, so a worker can still reach the connection's thread
+    // after the loop itself may be gone.
+    LoopHandle m_post;
+    // Said once: the reason the bus stopped working, which sd-bus only ever
+    // reports here and which explains every "cannot own" that follows it.
+    bool m_breakageLogged = false;
     // Made here, worked here. See onOwnerThread().
     std::thread::id m_ownerThread = std::this_thread::get_id();
     int m_watch = 0;
