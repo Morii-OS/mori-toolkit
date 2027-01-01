@@ -19,8 +19,11 @@
 #include <utility>
 
 #include "base/event_loop.h"
+#include "base/logging.h"
 
 namespace cutefish::base::dbus {
+
+static const LogCategory cfDBus("cutefish.dbus");
 
 static const Variant::Items s_noItems;
 static const std::string s_noBytes;
@@ -563,6 +566,11 @@ std::string Connection::uniqueName() const
     return orEmpty(name);
 }
 
+bool Connection::onOwnerThread() const
+{
+    return std::this_thread::get_id() == m_ownerThread;
+}
+
 Message Connection::newMethodCall(const std::string& service, const std::string& path,
                                   const std::string& interface, const std::string& method) const
 {
@@ -591,6 +599,17 @@ Reply Connection::call(const Message& call, std::chrono::microseconds timeout) c
 {
     if (call.isNull())
         return Reply({}, Error{SD_BUS_ERROR_INVALID_ARGS, "Invalid method call"});
+
+    // A blocking call waits for the reply by driving this connection itself, on
+    // the calling thread, while that thread's owner - the loop's fd watch - is
+    // reading the very same queue. Two threads inside one sd_bus is how a shell
+    // dies at startup, in a place no log explains. The answer to the caller is
+    // the same as any other failed call, and the reason is said out loud.
+    if (!onOwnerThread()) {
+        CF_WARNING(cfDBus) << "Refused a blocking D-Bus call off the thread that owns the connection; use the"
+                           << " async call on that thread instead";
+        return Reply({}, Error{SD_BUS_ERROR_DISCONNECTED, "Blocking call from another thread"});
+    }
 
     sd_bus_error error = SD_BUS_ERROR_NULL;
     sd_bus_message* reply = nullptr;
