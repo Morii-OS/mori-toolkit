@@ -611,3 +611,35 @@ TEST_F(DBusTest, ObjectsEndFromTheirOwnHandlers)
     EXPECT_EQ(results[3], "ok");
     EXPECT_EQ(results[4], "ok");
 }
+
+// A socket is not a bus that will answer. A shell asks for its names about a
+// second after it starts, which is inside the window where sd-bus has its socket
+// but has not finished the handshake, and a name asked for in that window is lost
+// rather than queued: the desktop that follows draws a screen that answers to
+// nothing. isUsable() says there is a connection; isReady() says the connection
+// will take what is sent to it, and it is the second one a caller has to ask
+// before it asks to own something.
+TEST_F(DBusTest, ReadinessIsTheHandshakeRatherThanTheSocket)
+{
+    std::unique_ptr<Connection> fresh = Connection::open(Connection::Bus::Session, &m_loop);
+    ASSERT_NE(fresh, nullptr);
+
+    // Readiness always carries the socket with it, and the bus's name for this
+    // client arrives with it - a connection that is ready has been heard of.
+    if (fresh->isReady())
+        EXPECT_TRUE(fresh->isUsable());
+
+    // The wait is the handshake: once the loop has worked the connection, asking
+    // for a name is worth doing, and asking gets it.
+    runUntil([&] { return fresh->isReady(); }, 5s);
+    ASSERT_TRUE(fresh->isReady());
+    EXPECT_TRUE(fresh->isUsable());
+    EXPECT_FALSE(fresh->uniqueName().empty());
+    EXPECT_TRUE(fresh->requestName("org.mori.tests.Readiness", Connection::DoNotQueue));
+
+    // And a connection that lost its bus stops being ready along with being
+    // usable, so a caller that waits for readiness is not waiting forever.
+    sd_bus_close(fresh->bus());
+    EXPECT_FALSE(fresh->isReady());
+    EXPECT_FALSE(fresh->isUsable());
+}

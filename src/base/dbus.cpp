@@ -564,6 +564,11 @@ bool Connection::isUsable() const
     return m_bus && sd_bus_is_open(m_bus) > 0;
 }
 
+bool Connection::isReady() const
+{
+    return m_bus && sd_bus_is_ready(m_bus) > 0;
+}
+
 void Connection::process()
 {
     while (true) {
@@ -881,6 +886,12 @@ bool Connection::requestName(const std::string& name, uint32_t flags) const
         // front of this connection and the name may be ours a moment later. A
         // caller that treats it as a failure drops a service it actually has.
         CF_INFO(cfDBus) << "The request for" << name << "is queued behind the bus handshake";
+    } else if (r < 0 && r != -EALREADY) {
+        // And the error is said too. A name the bus refused is how a desktop ends
+        // up drawing a screen that answers to nothing, and the reason - that the
+        // handshake was still running, that the daemon was not there yet - is the
+        // only thing that tells a reader whether to wait or to fix something.
+        CF_WARNING(cfDBus) << "The" << busName(m_kind) << "bus refused" << name << ":" << strerror(-r);
     }
     return r > 0 || r == -EALREADY;
 }

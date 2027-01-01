@@ -240,6 +240,15 @@ public:
     // system() answer with a live connection, replacing a dead one.
     bool isUsable() const;
 
+    // Whether the bus will take what is sent to it: the socket is up *and* the
+    // authentication and the Hello handshake are finished. This is the question a
+    // caller asks before it asks for a name, because sd-bus answers a request sent
+    // during the handshake with an error rather than with a refusal to be settled
+    // later, and a client that treats that as a lost race drops the name for the
+    // rest of its life. isUsable() is the weaker question - it says there is a
+    // connection, not that the connection is listening yet.
+    bool isReady() const;
+
     // Whether the calling thread is the one whose event loop dispatches this
     // connection. An sd_bus connection is worked by that loop's fd watch, and
     // libsystemd keeps its readers, writers and pending-call lists on the
