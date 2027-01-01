@@ -30,7 +30,12 @@ add_executable(cutefish-toolkit-base-tests
     base/user_directory_test.cpp
 )
 
-target_link_libraries(cutefish-toolkit-base-tests PRIVATE cutefish-toolkit-base GTest::gtest_main)
+# libsystemd on the line because the dbus test breaks a connection on purpose:
+# simulating a bus that died means calling sd_bus_close() itself, and the library
+# keeps libsystemd to itself - as it should, since no user of the toolkit has to
+# know that sd-bus is what sits under it.
+target_link_libraries(cutefish-toolkit-base-tests
+    PRIVATE cutefish-toolkit-base GTest::gtest_main PkgConfig::Systemd)
 
 gtest_discover_tests(cutefish-toolkit-base-tests PROPERTIES FIXTURES_REQUIRED isolation)
 
