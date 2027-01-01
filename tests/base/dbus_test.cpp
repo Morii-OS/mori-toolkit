@@ -426,6 +426,59 @@ TEST_F(DBusTest, BlockingCallsBelongToTheLoopsThread)
     EXPECT_EQ(m_proxy.property<std::string>("Name"), "Test");
 }
 
+// An async call is not exempt: sd_bus_call_async puts the message on this
+// connection's queue, which is the very thing a second thread must not touch. So
+// the call waits in the loop's queue and is sent there, and the caller's answer
+// arrives as it would have. This is the shape the Control Center's Night Light
+// and screen-saver questions took - asked from a worker while the shell went on
+// owning its names on the loop - and the session compositor that did it ended
+// with every shell name it asked for afterwards refused, on a bus that had been
+// working for the twelve names before them.
+TEST_F(DBusTest, AsyncCallsFromAnotherThreadAreSentByTheLoop)
+{
+    Connection* connection = m_connection.get();
+    std::string answer = "nothing";
+    bool answered = false;
+    {
+        std::thread worker([connection, &answer, &answered] {
+            Message call = connection->newMethodCall(kService, kPath, kInterface, "Echo");
+            call.append("worker", int32_t(3));
+            EXPECT_FALSE(connection->onOwnerThread());
+            // No handle to cancel it with: the slot does not exist until the loop
+            // sends it, and cancelling a call that has not left is not a thing.
+            EXPECT_TRUE(connection->callAsync(
+                                   call, [&answer, &answered](const Reply& reply) {
+                                       answer = reply.value<std::string>().value_or("");
+                                       answered = true;
+                                   })
+                                .isNull());
+        });
+        worker.join();
+    }
+
+    runUntil([&] { return answered; });
+    EXPECT_EQ(answer, "worker!");
+
+    // The connection came through unharmed, which is the point: a call sent from
+    // the wrong thread does not fail on its own, it fails everything that follows.
+    EXPECT_EQ(m_proxy.property<std::string>("Name"), "Test");
+
+    // Owning a name is different. It changes the connection rather than sending a
+    // message, so there is nothing to hand over: the worker is refused where the
+    // bus would otherwise be worked by two threads, and the name stays unowned.
+    const std::string name = kService + ".RefusedFromAWorker";
+    bool owned = true;
+    std::thread asker([connection, name, &owned] {
+        owned = connection->requestName(name, Connection::DoNotQueue);
+    });
+    asker.join();
+    EXPECT_FALSE(owned);
+
+    // Here, on its own thread, the very same request succeeds.
+    EXPECT_TRUE(connection->requestName(name, Connection::DoNotQueue));
+    EXPECT_EQ(m_proxy.property<std::string>("Name"), "Test");
+}
+
 TEST_F(DBusTest, IntrospectionCarriesArgumentNames)
 {
     Proxy introspectable(m_connection.get(), kService, kPath, "org.freedesktop.DBus.Introspectable");
