@@ -63,8 +63,11 @@ struct Theme
     double fontPointSize = 9;
     // How heavy ordinary text is: 400, 500, 600 or 700. A label that asks for a
     // weight of its own keeps it; the ones that say nothing are drawn here, so
-    // the choice reaches the whole desktop at once.
-    int fontWeight = 400;
+    // the choice reaches the whole desktop at once. Semibold is what the
+    // appearance service starts a session on, and the same number here means a
+    // window drawn before that service has answered is not lighter than the same
+    // window a frame later.
+    int fontWeight = 600;
     std::string iconTheme = "Cutefish";
     // The compositor's window corners on large panels.
     bool continuousCorners = true;
