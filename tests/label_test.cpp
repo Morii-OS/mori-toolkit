@@ -102,7 +102,10 @@ TEST(LabelTest, SpansCarryTheirOwnWeight)
 TEST(LabelTest, FollowsTheThemeWeightUntilGivenOne)
 {
     const Theme saved = Theme::current();
-    EXPECT_EQ(saved.fontWeight, 400);
+    // What a session that never chose one draws: the appearance's own starting
+    // weight, so a label laid out before the service answered is not lighter
+    // than the same label afterwards.
+    EXPECT_EQ(saved.fontWeight, 600);
 
     Theme theme = saved;
     theme.fontFamily = "Noto Sans";
