@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <fcntl.h>
@@ -445,6 +446,23 @@ void MethodCall::replyError(const std::string& name, const std::string& message)
 
 // The connections shared per loop, on the loop's thread.
 static thread_local std::map<std::pair<EventLoop*, Connection::Bus>, std::unique_ptr<Connection>> s_shared;
+// Connections whose bus died. A caller holds the Connection by pointer, so the
+// one it was given stays alive; it just stops being the one a new caller gets.
+// A bus that cannot be opened at all is not cached either, so a bus that is down
+// costs one open attempt per ask, as it always did.
+static thread_local std::deque<std::unique_ptr<Connection>> s_retired;
+
+static const char* busName(Connection::Bus bus)
+{
+    return bus == Connection::Bus::Session ? "session" : "system";
+}
+
+// An environment variable as the bus lookup sees it.
+static std::string environment(const char* name)
+{
+    const char* value = std::getenv(name);
+    return value && *value ? std::string(value) : std::string("(unset)");
+}
 
 static Connection* shared(Connection::Bus bus, EventLoop* loop)
 {
@@ -455,8 +473,19 @@ static Connection* shared(Connection::Bus bus, EventLoop* loop)
 
     const auto key = std::make_pair(loop, bus);
     const auto it = s_shared.find(key);
-    if (it != s_shared.end())
+    if (it != s_shared.end() && it->second->isUsable())
         return it->second.get();
+
+    if (it != s_shared.end()) {
+        // An sd_bus that lost its socket never gets it back, so the shared
+        // connection of a bus that went away - the session bus of a user whose
+        // login took longer than the compositor's start, say - would be a dead
+        // object handed to everyone who asks afterwards, forever. Retire it and
+        // let the next open() try the bus again.
+        CF_WARNING(cfDBus) << "The" << busName(bus) << "bus connection is dead; opening another one";
+        s_retired.push_back(std::move(it->second));
+        s_shared.erase(it);
+    }
 
     std::unique_ptr<Connection> connection = Connection::open(bus, loop);
     if (!connection)
@@ -486,14 +515,25 @@ std::unique_ptr<Connection> Connection::open(Bus bus, EventLoop* loop)
 
     sd_bus* connection = nullptr;
     const int r = bus == Bus::Session ? sd_bus_open_user(&connection) : sd_bus_open_system(&connection);
-    if (r < 0)
+    if (r < 0) {
+        // The caller gets a null connection and, more importantly, the log says
+        // what was asked for and what stopped it. A shell that cannot reach the
+        // session bus loses its menu bar, its dock and its launcher, and every
+        // one of those says so as "cannot own <name>" - which describes the
+        // consequence and not the reason, and leaves nobody looking at the bus.
+        CF_WARNING(cfDBus) << "Cannot reach the" << busName(bus) << "bus:" << strerror(-r) << "; address"
+                           << (bus == Bus::Session ? environment("DBUS_SESSION_BUS_ADDRESS")
+                                                   : environment("DBUS_SYSTEM_BUS_ADDRESS"))
+                           << ", XDG_RUNTIME_DIR" << environment("XDG_RUNTIME_DIR");
         return nullptr;
-    return std::unique_ptr<Connection>(new Connection(connection, *loop));
+    }
+    return std::unique_ptr<Connection>(new Connection(connection, *loop, bus));
 }
 
-Connection::Connection(sd_bus* bus, EventLoop& loop)
+Connection::Connection(sd_bus* bus, EventLoop& loop, Bus kind)
     : m_bus(bus)
     , m_loop(loop)
+    , m_kind(kind)
 {
     m_events = EPOLLIN;
     m_watch = m_loop.watch(sd_bus_get_fd(m_bus), m_events, [this](uint32_t) { process(); });
@@ -518,9 +558,27 @@ Connection::~Connection()
     sd_bus_flush_close_unref(m_bus);
 }
 
+bool Connection::isUsable() const
+{
+    return m_bus && sd_bus_is_open(m_bus) > 0;
+}
+
 void Connection::process()
 {
-    while (sd_bus_process(m_bus, nullptr) > 0) {
+    while (true) {
+        const int r = sd_bus_process(m_bus, nullptr);
+        if (r > 0)
+            continue;
+        if (r < 0 && !m_breakageLogged) {
+            // And it is said once, because everything exported on this
+            // connection is gone from here on: the shell that loses its bus
+            // loses its menu bar, its dock and its launcher with it, and the
+            // only place sd-bus says why is this loop.
+            m_breakageLogged = true;
+            CF_WARNING(cfDBus) << "Lost the" << busName(m_kind) << "bus:" << strerror(-r)
+                               << "; everything exported on it is gone until it is opened again";
+        }
+        return;
     }
 }
 
@@ -753,6 +811,12 @@ bool Connection::requestName(const std::string& name, uint32_t flags) const
         sdFlags |= SD_BUS_NAME_QUEUE;
     // Positive for the primary owner, 0 when queued, -EALREADY when it was.
     const int r = sd_bus_request_name(m_bus, name.c_str(), sdFlags);
+    if (r == 0) {
+        // Said out loud because it is not a refusal: the request is still in
+        // front of this connection and the name may be ours a moment later. A
+        // caller that treats it as a failure drops a service it actually has.
+        CF_INFO(cfDBus) << "The request for" << name << "is queued behind the bus handshake";
+    }
     return r > 0 || r == -EALREADY;
 }
 

@@ -361,6 +361,37 @@ TEST_F(DBusTest, SharedConnectionLivesWithItsLoop)
     EXPECT_NE(Connection::session(&m_loop), nullptr);
 }
 
+// An sd_bus whose socket went away stays an object and answers every later
+// request with an error, so the shared connection of a loop cannot be a
+// one-time gift. A shell hands this one connection to its menu bar, its dock,
+// its launcher and its Control Center; hand out a dead one and the desktop that
+// follows answers to nothing for the rest of the session, which is what a
+// session whose user bus arrived after the compositor started looked like.
+TEST_F(DBusTest, AConnectionThatLostItsBusIsReplaced)
+{
+    Connection* shared = Connection::session(&m_loop);
+    ASSERT_NE(shared, nullptr);
+    EXPECT_TRUE(shared->isUsable());
+    EXPECT_EQ(Connection::session(&m_loop), shared);
+
+    sd_bus_close(shared->bus());
+    EXPECT_FALSE(shared->isUsable());
+
+    Connection* replacement = Connection::session(&m_loop);
+    ASSERT_NE(replacement, nullptr);
+    EXPECT_NE(replacement, shared);
+    EXPECT_TRUE(replacement->isUsable());
+
+    // A connection and not a promise: the service across the bus still answers.
+    Proxy proxy(replacement, kService, kPath, kInterface);
+    EXPECT_EQ(proxy.call("Echo", "a", int32_t(1)).value<std::string>(), "a!");
+
+    // The retired one is not handed out again, and it is not freed under
+    // whoever still holds it: calling through it is an ordinary failed call.
+    EXPECT_EQ(Connection::session(&m_loop), replacement);
+    EXPECT_FALSE(shared->isUsable());
+}
+
 // One connection, one thread: the loop's fd watch is what works its queue, and
 // a second thread that waits for a reply inside the same sd_bus corrupts that
 // queue. That is how a shell died at startup, so a blocking call made from a

@@ -236,6 +236,13 @@ public:
     sd_bus* bus() const { return m_bus; }
     std::string uniqueName() const;
 
+    // Whether this connection can still carry anything. An sd_bus whose socket
+    // went away - the bus daemon restarted, the handshake failed later on - stays
+    // open as an object forever and answers every request with an error, so a
+    // caller that wants the bus rather than a corpse asks this. session() and
+    // system() answer with a live connection, replacing a dead one.
+    bool isUsable() const;
+
     // Whether the calling thread is the one whose event loop dispatches this
     // connection. An sd_bus connection is worked by that loop's fd watch, and
     // libsystemd keeps its readers, writers and pending-call lists on the
@@ -289,12 +296,16 @@ public:
     void releaseName(const std::string& name) const;
 
 private:
-    Connection(sd_bus* bus, EventLoop& loop);
+    Connection(sd_bus* bus, EventLoop& loop, Bus kind);
     void process();
     void prepare();
 
     sd_bus* m_bus = nullptr;
     EventLoop& m_loop;
+    const Bus m_kind;
+    // Said once: the reason the bus stopped working, which sd-bus only ever
+    // reports here and which explains every "cannot own" that follows it.
+    bool m_breakageLogged = false;
     // Made here, worked here. See onOwnerThread().
     std::thread::id m_ownerThread = std::this_thread::get_id();
     int m_watch = 0;
