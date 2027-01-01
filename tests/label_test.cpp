@@ -278,7 +278,9 @@ TEST(LabelTest, WrappedLinesDrawWhole)
 }
 
 // Reference elided text (and the last wrapped line) measured on the laptop:
-// Noto Sans at 12 px, scale 1, hinted.
+// Noto Sans at 12 px, scale 1, hinted, at Regular. The labels say which weight
+// they are drawn at: what fits in a width is a question about the glyphs, and a
+// session that starts at Semibold still has to elide Regular text correctly.
 TEST(LabelTest, ElidesByWholeGraphemes)
 {
     struct Case
@@ -309,6 +311,7 @@ TEST(LabelTest, ElidesByWholeGraphemes)
             Hosted hosted({c.width, 40});
             hosted.label->setFontFamily("Noto Sans");
             hosted.label->setFontSize(12);
+            hosted.label->setWeight(400);
             hosted.label->setElide(elide);
             hosted.label->setText(c.text);
             hosted.layout();
@@ -317,6 +320,7 @@ TEST(LabelTest, ElidesByWholeGraphemes)
         Hosted wrapped({c.width, 60});
         wrapped.label->setFontFamily("Noto Sans");
         wrapped.label->setFontSize(12);
+        wrapped.label->setWeight(400);
         wrapped.label->setWrap(true);
         wrapped.label->setMaximumLineCount(2);
         wrapped.label->setText(c.text);
@@ -327,7 +331,7 @@ TEST(LabelTest, ElidesByWholeGraphemes)
 
 // At scale 1 glyphs take fontconfig's hinting and subpixel order as the
 // reference renders them: the cross-section of the "l" stem in Noto Sans
-// 10 pt, white on black, from a capture of the reference's glyph cache.
+// 10 pt, white on black, at Regular, from a capture of the reference's glyph cache.
 TEST(LabelTest, StemMatchesTheReferenceAtScaleOne)
 {
     if (FontMetrics(FontSpec{"Noto Sans", 10}).family() != "Noto Sans")
@@ -338,6 +342,9 @@ TEST(LabelTest, StemMatchesTheReferenceAtScaleOne)
     Label* label = root->addChild<Label>("l H l");
     label->setFontFamily("Noto Sans");
     label->setFontSize(10.0 * 4 / 3);
+    // The capture was made at Regular; a Semibold stem is wider and starts on a
+    // different pixel, so the label says which weight it is drawn at.
+    label->setWeight(400);
     label->setColor(Color::rgb(0xFFFFFF));
     label->setLayoutHints({.fillWidth = true});
     window.setContentView(std::move(root));
