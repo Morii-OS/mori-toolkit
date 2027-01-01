@@ -7,6 +7,7 @@
 #include <functional>
 #include <future>
 #include <string>
+#include <systemd/sd-bus.h>
 #include <thread>
 #include <unistd.h>
 
@@ -358,6 +359,40 @@ TEST_F(DBusTest, SharedConnectionLivesWithItsLoop)
         EXPECT_EQ(proxy.call("Echo", "a", int32_t(1)).value<std::string>(), "a!");
     }
     EXPECT_NE(Connection::session(&m_loop), nullptr);
+}
+
+// One connection, one thread: the loop's fd watch is what works its queue, and
+// a second thread that waits for a reply inside the same sd_bus corrupts that
+// queue. That is how a shell died at startup, so a blocking call made from a
+// worker is refused as any other failed call. Proxy::call and getProperty go
+// through here too, so both of the calls seen to crash take the same answer.
+TEST_F(DBusTest, BlockingCallsBelongToTheLoopsThread)
+{
+    EXPECT_TRUE(m_connection->onOwnerThread());
+    EXPECT_EQ(m_proxy.property<std::string>("Name"), "Test");
+
+    // The message is made where it belongs; only the waiting is asked of the
+    // worker.
+    Message call = m_connection->newMethodCall(kService, kPath, kInterface, "Echo");
+    call.append("hi", int32_t(1));
+
+    Connection* connection = m_connection.get();
+    std::string refusedName;
+    std::thread worker([connection, call, &refusedName] {
+        EXPECT_FALSE(connection->onOwnerThread());
+        const Reply refused = connection->call(call);
+        EXPECT_TRUE(refused.isError());
+        refusedName = refused.error().name;
+    });
+    worker.join();
+    EXPECT_EQ(refusedName, SD_BUS_ERROR_DISCONNECTED);
+
+    // Nothing was damaged on the way: a refused call is an answer, not a lost
+    // message, and the same call made where it belongs goes through.
+    const Reply answered = connection->call(call);
+    ASSERT_FALSE(answered.isError()) << answered.error().message;
+    EXPECT_EQ(answered.value<std::string>().value_or(""), "hi!");
+    EXPECT_EQ(m_proxy.property<std::string>("Name"), "Test");
 }
 
 TEST_F(DBusTest, IntrospectionCarriesArgumentNames)

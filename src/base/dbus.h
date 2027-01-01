@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <thread>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -235,6 +236,17 @@ public:
     sd_bus* bus() const { return m_bus; }
     std::string uniqueName() const;
 
+    // Whether the calling thread is the one whose event loop dispatches this
+    // connection. An sd_bus connection is worked by that loop's fd watch, and
+    // libsystemd keeps its readers, writers and pending-call lists on the
+    // assumption that one thread does that work; a second thread inside the
+    // same connection is not a race that usually shows, it is a corrupted
+    // message queue. So every call on a connection - waiting or async - belongs
+    // on this thread, and a worker that wants something from the bus hands the
+    // asking back to the loop instead of doing it here. call() enforces it,
+    // because waiting off-thread is the form that was seen to kill a shell.
+    bool onOwnerThread() const;
+
     Message newMethodCall(const std::string& service, const std::string& path, const std::string& interface,
                           const std::string& method) const;
     Message newSignal(const std::string& path, const std::string& interface, const std::string& member) const;
@@ -283,6 +295,8 @@ private:
 
     sd_bus* m_bus = nullptr;
     EventLoop& m_loop;
+    // Made here, worked here. See onOwnerThread().
+    std::thread::id m_ownerThread = std::this_thread::get_id();
     int m_watch = 0;
     int m_hook = 0;
     int m_timerFd = -1;
